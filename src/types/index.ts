@@ -103,10 +103,12 @@ export interface LeadFilters {
   hasEmail?: boolean;
   hasPhone?: boolean;
   location?: string;
+  city?: string;
   courseInterest?: string;
   pipelineStage?: PipelineStage;
   source?: string;
   followUpDue?: boolean;
+  excludeDnc?: boolean;
   search?: string;
   leadListId?: string;
 }

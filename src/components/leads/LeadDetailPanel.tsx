@@ -66,12 +66,17 @@ type LeadDetail = {
 export function LeadDetailPanel({
   leadId,
   onClose,
+  onUpdated,
 }: {
   leadId: string | null;
   onClose: () => void;
+  onUpdated?: () => void;
 }) {
   const [lead, setLead] = useState<LeadDetail | null>(null);
   const [notes, setNotes] = useState("");
+  const [callNotes, setCallNotes] = useState("");
+  const [remarks, setRemarks] = useState("");
+  const [nextFollowUpAt, setNextFollowUpAt] = useState("");
   const [pipelineStage, setPipelineStage] = useState("");
   const [loadingOutreach, setLoadingOutreach] = useState(false);
   const [loadingScript, setLoadingScript] = useState(false);
@@ -91,6 +96,9 @@ export function LeadDetailPanel({
         }
         setLead(d.lead);
         setNotes(d.lead.notes || "");
+        setCallNotes(d.lead.callNotes || "");
+        setRemarks(d.lead.remarks || "");
+        setNextFollowUpAt(d.lead.nextFollowUpAt ? d.lead.nextFollowUpAt.slice(0, 10) : "");
         setPipelineStage(d.lead.pipelineStage);
         setCallScript(null);
       })
@@ -103,9 +111,16 @@ export function LeadDetailPanel({
     await fetch(`/api/leads/${leadId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ notes, pipelineStage }),
+      body: JSON.stringify({
+        notes,
+        callNotes,
+        remarks,
+        pipelineStage,
+        nextFollowUpAt: nextFollowUpAt ? new Date(nextFollowUpAt).toISOString() : null,
+      }),
     });
     toast.success("Lead updated");
+    onUpdated?.();
   }
 
   async function generateCallScript() {
@@ -149,8 +164,43 @@ export function LeadDetailPanel({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status: "done" }),
     });
+    await refreshLead();
+  }
+
+  async function skipTask(taskId: string) {
+    await fetch(`/api/followups/${taskId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "skipped" }),
+    });
+    await refreshLead();
+  }
+
+  async function rescheduleTask(taskId: string, dueAt: string) {
+    await fetch(`/api/followups/${taskId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dueAt: new Date(dueAt).toISOString() }),
+    });
+    await refreshLead();
+  }
+
+  async function addCallNotes(notesText: string) {
+    const merged = (callNotes ? `${callNotes}\n` : "") + notesText;
+    await fetch(`/api/leads/${leadId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ callNotes: merged }),
+    });
+    setCallNotes(merged);
+    await refreshLead();
+    toast.success("Call notes saved");
+  }
+
+  async function refreshLead() {
     const refreshed = await fetch(`/api/leads/${leadId}`).then((r) => r.json());
     setLead(refreshed.lead);
+    onUpdated?.();
   }
 
   const breakdown = lead.scoreBreakdownJson || {};
@@ -221,6 +271,23 @@ export function LeadDetailPanel({
             <Field label="Source URL" value={lead.sourceUrl} />
             <Field label="Data Confidence" value={`${lead.dataConfidence}/100`} />
             <div>
+              <label className="text-muted-foreground">Next follow-up</label>
+              <input
+                type="date"
+                value={nextFollowUpAt}
+                onChange={(e) => setNextFollowUpAt(e.target.value)}
+                className="mt-1 h-9 w-full rounded-md border border-white/10 bg-[#0f1525] px-3 text-xs"
+              />
+            </div>
+            <div>
+              <label className="text-muted-foreground">Call notes</label>
+              <Textarea value={callNotes} onChange={(e) => setCallNotes(e.target.value)} className="mt-1" />
+            </div>
+            <div>
+              <label className="text-muted-foreground">Remarks</label>
+              <Textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} className="mt-1" />
+            </div>
+            <div>
               <label className="text-muted-foreground">Notes</label>
               <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} className="mt-1" />
               <Button size="sm" className="mt-2" onClick={saveLeadFields}>Save Changes</Button>
@@ -267,6 +334,9 @@ export function LeadDetailPanel({
             <FollowUpTimeline
               tasks={lead.followUpTasks || []}
               onMarkDone={markTaskDone}
+              onSkip={skipTask}
+              onReschedule={rescheduleTask}
+              onAddCallNotes={addCallNotes}
             />
           </TabsContent>
 

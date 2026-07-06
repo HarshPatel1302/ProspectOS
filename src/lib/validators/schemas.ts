@@ -83,8 +83,10 @@ export const searchRunRequestSchema = z.object({
 
 export const leadUpdateSchema = z.object({
   notes: z.string().optional(),
+  callNotes: z.string().optional(),
+  remarks: z.string().optional(),
   pipelineStage: z.string().optional(),
-  nextFollowUpAt: z.string().datetime().optional().nullable(),
+  nextFollowUpAt: z.string().optional().nullable(),
   doNotContact: z.boolean().optional(),
   unsubscribed: z.boolean().optional(),
 });

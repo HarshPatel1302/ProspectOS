@@ -1,54 +1,84 @@
-import { getProviderStatus } from "@/lib/providers/registry";
+import { getAppMode, isGeminiConfigured, isManualLeadMode, isTallyEnabled } from "@/lib/config/app-mode";
+import { COMPANY_INFO, PIPELINE_STAGES, TARGET_LOCATIONS } from "@/lib/constants";
+import { QUICK_REPLY_TEMPLATES, TALLY_FORM_URL } from "@/lib/constants/quick-replies";
+import { FOLLOW_UP_SEQUENCE } from "@/lib/followups/sequence";
+import { getHiddenProviderIds, getProviderCatalog } from "@/lib/providers/catalog";
+import { COMPLIANCE_RULES } from "@/lib/compliance/rules";
 import { NextResponse } from "next/server";
-import { COMPANY_INFO } from "@/lib/constants";
-import { QUICK_REPLY_TEMPLATES, INSTAGRAM_BIO_CTA, TALLY_FORM_URL } from "@/lib/constants/quick-replies";
+import { prisma } from "@/lib/db/prisma";
 
 export async function GET() {
-  const all = getProviderStatus();
-  const connected = {
-    tally: { configured: true, label: "Tally Form Webhook" },
-    database: {
-      configured: !!process.env.DATABASE_URL,
-      label: "PostgreSQL (Neon)",
-    },
-  };
-  const recommended = {
-    claude: all.claude,
-  };
-  const comingLater = {
-    apify: all.apify,
-    phantombuster: all.phantombuster,
-    apollo: all.apollo,
-    scrapegraph: all.scrapegraph,
-    gmail: all.gmail,
-    telegram: {
-      configured: !!(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID),
-      label: "Telegram hot-lead alerts (optional)",
-    },
-  };
-
   const appUrl = process.env.APP_URL || process.env.NEXTAUTH_URL || "http://localhost:3000";
   const webhookUrl = `${appUrl.replace(/\/$/, "")}/api/webhooks/tally`;
+  const hiddenIds = await getHiddenProviderIds();
+  const catalog = getProviderCatalog().filter((p) => !hiddenIds.includes(p.id));
 
   return NextResponse.json({
-    connected,
-    recommended,
-    comingLater,
+    appMode: getAppMode(),
+    manualLeadMode: isManualLeadMode(),
     company: COMPANY_INFO,
-    tally: {
-      webhookUrl,
-      formUrl: TALLY_FORM_URL,
-      setupSteps: [
-        "Open your Tally form → Integrations → Webhooks",
-        `Paste webhook URL: ${webhookUrl}`,
-        "Event: Form submission",
-        "Submit a test form and check Leads in ProspectOS",
-      ],
-      localDevNote:
-        "Tally cannot reach localhost. Use your Vercel URL or ngrok for local testing.",
+    sections: {
+      general: {
+        workspaceName: "ProspectOS — NDM SK Technology",
+        manualLeadModeActive: isManualLeadMode(),
+        manualLeadModeMessage:
+          "Manual Lead Mode is active. Import leads using CSV or Google Sheets and use ProspectOS as your CRM.",
+        contactWhatsApp: COMPANY_INFO.contactWhatsApp,
+      },
+      crm: {
+        pipelineStages: PIPELINE_STAGES,
+        defaultAssignee: "Harsh",
+        targetCities: TARGET_LOCATIONS,
+      },
+      leadImport: {
+        importUrl: "/import",
+        sampleCsvUrl: "/samples/prospectos-leads-sample.csv",
+        sources: ["CSV upload", "Paste rows", "Add Lead manually"],
+        tally: isTallyEnabled()
+          ? {
+              label: "Lead Form Webhook",
+              webhookUrl,
+              formUrl: TALLY_FORM_URL,
+              configured: true,
+            }
+          : null,
+      },
+      aiScoring: {
+        gemini: {
+          configured: isGeminiConfigured(),
+          label: "Google Gemini AI",
+          setupSteps: [
+            "Create API key at aistudio.google.com",
+            "Add GEMINI_API_KEY to Vercel env",
+            "Redeploy ProspectOS",
+          ],
+        },
+        claude: catalog.find((p) => p.id === "claude"),
+      },
+      followUpAutomation: {
+        enabled: true,
+        sequence: FOLLOW_UP_SEQUENCE,
+      },
+      advancedIntegrations: catalog.filter((p) => p.advancedOnly || p.category === "alerts"),
+      compliance: {
+        rules: COMPLIANCE_RULES,
+      },
     },
     quickReplies: QUICK_REPLY_TEMPLATES,
-    instagramBioCta: INSTAGRAM_BIO_CTA,
-    leadSources: ["Tally form (auto)", "Import CSV (top bar)", "Add Lead (Leads page)"],
+    database: { configured: !!process.env.DATABASE_URL },
   });
+}
+
+export async function PATCH(request: Request) {
+  const body = await request.json();
+  if (body.hiddenProvider && typeof body.hidden === "boolean") {
+    const key = `hidden_provider_${body.hiddenProvider}`;
+    await prisma.appSetting.upsert({
+      where: { key },
+      create: { key, value: String(body.hidden) },
+      update: { value: String(body.hidden) },
+    });
+    return NextResponse.json({ ok: true });
+  }
+  return NextResponse.json({ error: "Invalid request" }, { status: 400 });
 }

@@ -19,7 +19,6 @@ export type LeadRow = {
   name: string;
   phone?: string | null;
   email?: string | null;
-  linkedinUrl?: string | null;
   location?: string | null;
   currentStatus?: string | null;
   whatTheyAreLookingFor?: string | null;
@@ -28,6 +27,9 @@ export type LeadRow = {
   source: string;
   pipelineStage: string;
   nextFollowUpAt?: string | Date | null;
+  lastContactedAt?: string | Date | null;
+  doNotContact?: boolean;
+  notes?: string | null;
   createdAt: string | Date;
 };
 
@@ -44,7 +46,6 @@ export function LeadTable({
 }) {
   const columns = useMemo(
     () => [
-      columnHelper.accessor("serialNo", { header: "#", size: 40 }),
       columnHelper.accessor("aiScore", {
         header: "Score",
         cell: (info) => <ScoreBadge score={info.getValue()} showTier />,
@@ -66,18 +67,41 @@ export function LeadTable({
       columnHelper.accessor("phone", { header: "Phone", cell: (i) => i.getValue() || "—" }),
       columnHelper.accessor("email", { header: "Email", cell: (i) => i.getValue() || "—" }),
       columnHelper.accessor("location", { header: "Location", cell: (i) => i.getValue() || "—" }),
+      columnHelper.accessor("currentStatus", { header: "Status", cell: (i) => i.getValue() || "—" }),
+      columnHelper.accessor("whatTheyAreLookingFor", {
+        header: "Looking For",
+        cell: (i) => {
+          const v = i.getValue();
+          return v ? (v.length > 40 ? `${v.slice(0, 40)}…` : v) : "—";
+        },
+      }),
       columnHelper.accessor("courseMatch", {
         header: "Course",
         cell: (i) => i.getValue()?.name || "—",
       }),
-      columnHelper.accessor("pipelineStage", { header: "Pipeline" }),
       columnHelper.accessor("source", {
         header: "Source",
         cell: (i) => <SourceBadge source={i.getValue()} />,
       }),
+      columnHelper.accessor("pipelineStage", { header: "Pipeline" }),
       columnHelper.accessor("nextFollowUpAt", {
         header: "Follow-up",
         cell: (i) => formatDate(i.getValue()),
+      }),
+      columnHelper.accessor("lastContactedAt", {
+        header: "Last Contact",
+        cell: (i) => formatDate(i.getValue()),
+      }),
+      columnHelper.accessor("doNotContact", {
+        header: "DNC",
+        cell: (i) => (i.getValue() ? "Yes" : "—"),
+      }),
+      columnHelper.accessor("notes", {
+        header: "Notes",
+        cell: (i) => {
+          const v = i.getValue();
+          return v ? (v.length > 30 ? `${v.slice(0, 30)}…` : v) : "—";
+        },
       }),
     ],
     []
@@ -92,7 +116,7 @@ export function LeadTable({
   return (
     <>
       <div className="hidden overflow-auto rounded-lg border border-white/10 md:block">
-        <table className="w-full min-w-[1000px] text-left text-xs">
+        <table className="w-full min-w-[1400px] text-left text-xs">
           <thead className="sticky top-0 bg-[#141b2d] text-muted-foreground">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id} className="border-b border-white/10">
@@ -110,8 +134,8 @@ export function LeadTable({
                 key={row.id}
                 onClick={() => onSelect(row.original.id)}
                 className={cn(
-                  "table-row-alt table-row-hover cursor-pointer border-b border-white/5 transition-colors",
-                  selectedId === row.original.id && "selected-row"
+                  "table-row-alt cursor-pointer border-b border-white/5 transition-colors hover:bg-white/5",
+                  selectedId === row.original.id && "selected-row border-l-2 border-l-blue-500 bg-blue-500/10"
                 )}
               >
                 {row.getVisibleCells().map((cell) => (
@@ -133,16 +157,14 @@ export function LeadTable({
             onClick={() => onSelect(lead.id)}
             className={cn(
               "w-full rounded-lg border border-white/10 p-3 text-left",
-              selectedId === lead.id && "border-blue-500/50 bg-blue-500/10"
+              selectedId === lead.id && "border-l-2 border-l-blue-500 bg-blue-500/10"
             )}
           >
             <div className="flex items-start justify-between gap-2">
               <div>
                 <div className="font-medium">{lead.name}</div>
                 <div className="text-xs text-muted-foreground">{lead.phone || lead.email || "—"}</div>
-                <div className="mt-1 flex gap-1">
-                  <SourceBadge source={lead.source} />
-                </div>
+                <SourceBadge source={lead.source} />
               </div>
               <ScoreBadge score={lead.aiScore} showTier />
             </div>

@@ -18,6 +18,12 @@ export async function GET() {
 
   const [
     totalLeads,
+    hotLeads,
+    warmLeads,
+    coldLeads,
+    interestedLeads,
+    convertedLeads,
+    dncLeads,
     emailsFound,
     phonesFound,
     avgScore,
@@ -34,6 +40,17 @@ export async function GET() {
     overdueTasks,
   ] = await Promise.all([
     prisma.lead.count({ where: realLeadsFilter }),
+    prisma.lead.count({ where: { ...realLeadsFilter, aiScore: { gte: 8 } } }),
+    prisma.lead.count({ where: { ...realLeadsFilter, aiScore: { gte: 5, lte: 7 } } }),
+    prisma.lead.count({ where: { ...realLeadsFilter, aiScore: { lt: 5 } } }),
+    prisma.lead.count({ where: { ...realLeadsFilter, pipelineStage: PipelineStage.Interested } }),
+    prisma.lead.count({ where: { ...realLeadsFilter, pipelineStage: PipelineStage.Converted } }),
+    prisma.lead.count({
+      where: {
+        ...realLeadsFilter,
+        OR: [{ doNotContact: true }, { pipelineStage: PipelineStage.DNC }],
+      },
+    }),
     prisma.lead.count({ where: { ...realLeadsFilter, email: { not: null } } }),
     prisma.lead.count({ where: { ...realLeadsFilter, phone: { not: null } } }),
     prisma.lead.aggregate({ where: realLeadsFilter, _avg: { aiScore: true } }),
@@ -126,6 +143,12 @@ export async function GET() {
   return NextResponse.json({
     stats: {
       totalLeads,
+      hotLeads,
+      warmLeads,
+      coldLeads,
+      interestedLeads,
+      convertedLeads,
+      dncLeads,
       emailsFound,
       phonesFound,
       averageAiScore: Math.round((avgScore._avg.aiScore || 0) * 10) / 10,
@@ -148,8 +171,9 @@ export async function GET() {
     })),
     integrations: {
       database: !!process.env.DATABASE_URL,
+      gemini: !!(process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY),
       claude: !!process.env.ANTHROPIC_API_KEY,
-      tally: true,
+      tally: process.env.ENABLE_TALLY_WEBHOOK === "true",
     },
   });
 }

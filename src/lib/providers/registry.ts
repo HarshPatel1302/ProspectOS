@@ -95,9 +95,16 @@ export function getProviderStatus() {
     },
     claude: { configured: !!process.env.ANTHROPIC_API_KEY, label: "Claude AI" },
     gmail: {
-      configured: !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
-      enabled: process.env.GMAIL_SENDING_ENABLED === "true",
+      configured: !!(
+        (process.env.GMAIL_CLIENT_ID || process.env.GOOGLE_CLIENT_ID) &&
+        (process.env.GMAIL_CLIENT_SECRET || process.env.GOOGLE_CLIENT_SECRET)
+      ),
+      enabled: process.env.ENABLE_GMAIL_SENDING === "true" || process.env.GMAIL_SENDING_ENABLED === "true",
       label: "Gmail",
+    },
+    gemini: {
+      configured: !!(process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY),
+      label: "Google Gemini AI",
     },
   };
 }

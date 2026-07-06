@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
-import { ClaudeAIProvider } from "@/lib/providers/claude-ai-provider";
+import { getActiveAIProvider } from "@/lib/config/app-mode";
+import { assertOutreachAllowed } from "@/lib/compliance/rules";
 import { COURSE_CATALOG } from "@/lib/constants";
 import type { EnrichedLead } from "@/types";
 import { apiError } from "@/lib/api/leads-query";
@@ -36,6 +37,7 @@ export async function POST(
       include: { courseMatch: true },
     });
     if (!lead) return apiError("Lead not found", 404);
+    assertOutreachAllowed(lead);
 
     const course =
       lead.courseMatch ||
@@ -62,9 +64,9 @@ export async function POST(
       dataConfidence: lead.dataConfidence,
     };
 
-    const claude = new ClaudeAIProvider();
-    const script = claude.isConfigured()
-      ? await claude.generateCallScript(enriched, courseInfo)
+    const activeAI = getActiveAIProvider();
+    const script = activeAI.outreach
+      ? await activeAI.outreach.generateCallScript(enriched, courseInfo)
       : fallbackCallScript(lead, courseInfo.name);
 
     await prisma.activity.create({

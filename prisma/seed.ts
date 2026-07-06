@@ -3,6 +3,14 @@ import { COURSE_CATALOG } from "../src/lib/constants";
 
 const prisma = new PrismaClient();
 
+const HIGHLIGHTS = [
+  "Placement guarantee as per company terms",
+  "Practical learning and live projects",
+  "Industry expert trainers",
+  "Certification upon completion",
+  "Career growth support",
+];
+
 async function main() {
   await prisma.course.deleteMany();
 
@@ -12,7 +20,10 @@ async function main() {
         name: course.name,
         fee: course.fee,
         duration: course.duration,
-        description: `${course.description} GST excluded 18%. Contact: 9770122064`,
+        description: course.description,
+        placementGuarantee: "100% placement guarantee as per company terms",
+        gstNote: "GST excluded 18%",
+        highlightsJson: HIGHLIGHTS,
       },
     });
   }

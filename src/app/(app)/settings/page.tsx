@@ -1,21 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { LoadingState } from "@/components/shared/LoadingState";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { PIPELINE_STAGES } from "@/lib/constants";
+import { FOLLOW_UP_SEQUENCE } from "@/lib/followups/sequence";
 import { toast } from "sonner";
 import { copyToClipboard } from "@/lib/utils";
-import { CheckCircle2, ChevronDown, Circle } from "lucide-react";
+import { CheckCircle2, ChevronDown, Circle, ExternalLink } from "lucide-react";
 
 export default function SettingsPage() {
-  const [integrations, setIntegrations] = useState<any>(null);
+  const [data, setData] = useState<any>(null);
   const [suppressions, setSuppressions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showLater, setShowLater] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [form, setForm] = useState({ email: "", phone: "", reason: "" });
 
   useEffect(() => {
@@ -24,7 +25,7 @@ export default function SettingsPage() {
       fetch("/api/settings/suppression").then((r) => r.json()),
     ])
       .then(([i, s]) => {
-        setIntegrations(i);
+        setData(i);
         setSuppressions(s.suppressions || []);
       })
       .finally(() => setLoading(false));
@@ -36,206 +37,249 @@ export default function SettingsPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(form),
     });
-    const data = await res.json();
-    if (!res.ok) return toast.error(data.error);
-    setSuppressions((prev) => [data.suppression, ...prev]);
+    const d = await res.json();
+    if (!res.ok) return toast.error(d.error);
+    setSuppressions((prev) => [d.suppression, ...prev]);
     setForm({ email: "", phone: "", reason: "" });
     toast.success("Added to suppression list");
   }
 
-  if (loading) return <LoadingState rows={8} />;
+  async function hideProvider(id: string, hidden: boolean) {
+    await fetch("/api/settings/integrations", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hiddenProvider: id, hidden }),
+    });
+    toast.success(hidden ? "Provider hidden" : "Provider visible");
+    const refreshed = await fetch("/api/settings/integrations").then((r) => r.json());
+    setData(refreshed);
+  }
 
-  const connected = integrations?.connected || {};
-  const recommended = integrations?.recommended || {};
-  const comingLater = integrations?.comingLater || {};
+  if (loading) return <LoadingState rows={8} />;
+  const s = data?.sections || {};
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
+    <div className="mx-auto max-w-4xl space-y-6">
       <div>
-        <h1 className="text-lg font-semibold">Settings</h1>
+        <h1 className="text-lg font-semibold">Workspace Settings</h1>
         <p className="text-xs text-muted-foreground">
-          NDM SK Technology · WhatsApp {integrations?.company?.contactWhatsApp}
+          Manage CRM, imports, AI scoring, follow-ups, and optional integrations.
         </p>
       </div>
 
-      <Card className="border-emerald-500/20">
-        <CardHeader>
-          <CardTitle className="text-emerald-300">Connected and working</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2 text-xs">
-          <StatusRow label="Tally Form Webhook" ok={connected.tally?.configured} />
-          <StatusRow label="PostgreSQL Database (Neon)" ok={connected.database?.configured} />
-          <div className="pt-2 text-muted-foreground">
-            Lead sources: {integrations?.leadSources?.join(" · ")}
-          </div>
-        </CardContent>
-      </Card>
+      {/* General */}
+      <Section title="General">
+        {s.general?.manualLeadModeActive && (
+          <Card className="border-blue-500/20 bg-blue-500/5 mb-3">
+            <CardContent className="py-3 text-xs text-blue-200">
+              {s.general.manualLeadModeMessage}
+            </CardContent>
+          </Card>
+        )}
+        <StatusRow label="Database (Neon)" ok={data?.database?.configured} />
+        <p className="text-xs text-muted-foreground pt-1">
+          {s.general?.workspaceName} · WhatsApp {s.general?.contactWhatsApp}
+        </p>
+      </Section>
 
-      <Card className="border-blue-500/20">
-        <CardHeader>
-          <CardTitle>Recommended: Claude AI</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2 text-xs text-muted-foreground">
-          <StatusRow label="Claude AI scoring and outreach" ok={recommended.claude?.configured} />
-          {!recommended.claude?.configured && (
-            <ol className="list-decimal space-y-1 pl-4">
-              <li>Create API key at console.anthropic.com</li>
-              <li>Add <code className="text-foreground">ANTHROPIC_API_KEY</code> in Vercel env vars</li>
-              <li>Redeploy ProspectOS</li>
-            </ol>
+      {/* CRM */}
+      <Section title="CRM">
+        <p className="text-xs text-muted-foreground mb-2">
+          Default assignee: {s.crm?.defaultAssignee} · Target cities: {s.crm?.targetCities?.join(", ")}
+        </p>
+        <div className="flex flex-wrap gap-1">
+          {s.crm?.pipelineStages?.map((stage: string) => (
+            <Badge key={stage} variant="outline" className="text-[10px]">{stage}</Badge>
+          ))}
+        </div>
+      </Section>
+
+      {/* Lead Import */}
+      <Section title="Lead Import">
+        <div className="space-y-2 text-xs">
+          <Button size="sm" asChild><Link href="/import">Open Import page</Link></Button>
+          <Button size="sm" variant="outline" asChild>
+            <a href={s.leadImport?.sampleCsvUrl}>Download sample CSV</a>
+          </Button>
+          {s.leadImport?.tally && (
+            <Card className="mt-2 border-emerald-500/20">
+              <CardHeader className="py-2"><CardTitle className="text-xs text-emerald-300">Lead Form Webhook</CardTitle></CardHeader>
+              <CardContent className="space-y-2 text-[11px]">
+                <p className="text-muted-foreground">When students submit your form, leads auto-import to CRM.</p>
+                <CopyField label="Webhook URL" value={s.leadImport.tally.webhookUrl} />
+                <CopyField label="Form link" value={s.leadImport.tally.formUrl} />
+              </CardContent>
+            </Card>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </Section>
 
-      {integrations?.tally && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Tally webhook</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3 text-xs">
-            <div>
-              <div className="mb-1 font-medium">Webhook URL (paste in Tally → Integrations → Webhooks)</div>
-              <div className="flex gap-2">
-                <code className="flex-1 rounded border border-white/10 bg-[#0f1525] px-3 py-2 text-[11px] break-all">
-                  {integrations.tally.webhookUrl}
-                </code>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={async () => {
-                    const ok = await copyToClipboard(integrations.tally.webhookUrl);
-                    if (ok) toast.success("Webhook URL copied");
-                  }}
-                >
-                  Copy
-                </Button>
-              </div>
-            </div>
-            <div>
-              <div className="mb-1 font-medium">Public form link (share on WhatsApp / Instagram)</div>
-              <div className="flex gap-2">
-                <code className="flex-1 rounded border border-white/10 bg-[#0f1525] px-3 py-2 text-[11px] break-all">
-                  {integrations.tally.formUrl}
-                </code>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={async () => {
-                    const ok = await copyToClipboard(integrations.tally.formUrl);
-                    if (ok) toast.success("Form link copied");
-                  }}
-                >
-                  Copy
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      {/* AI Scoring */}
+      <Section title="AI Scoring">
+        <ProviderCard
+          name="Google Gemini AI"
+          description="Primary AI for scoring, outreach drafts, and call scripts."
+          configured={s.aiScoring?.gemini?.configured}
+          pricingNote="Free tier at aistudio.google.com"
+          setupSteps={s.aiScoring?.gemini?.setupSteps}
+        />
+        {data?.sections?.advancedIntegrations?.find((p: any) => p.id === "claude" && p.configured) && (
+          <p className="text-[10px] text-muted-foreground mt-2">Claude AI also connected (advanced).</p>
+        )}
+      </Section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>WhatsApp status and Instagram — quick copy</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2 text-xs">
-          <p className="text-muted-foreground mb-2">
-            Paste these when posting status or replying to DMs. Best path: send the Tally link so leads auto-import.
-          </p>
-          {integrations?.quickReplies?.map((t: { id: string; label: string; text: string }) => (
-            <div key={t.id} className="rounded border border-white/10 p-3">
+      {/* Follow-up Automation */}
+      <Section title="Follow-up Automation">
+        <p className="text-xs text-muted-foreground mb-2">Automatic sequence created on each new lead:</p>
+        <div className="space-y-1">
+          {FOLLOW_UP_SEQUENCE.map((step) => (
+            <div key={step.day} className="rounded border border-white/10 px-3 py-2 text-xs">
+              <span className="font-medium">{step.title}</span>
+              <span className="text-muted-foreground"> — {step.description}</span>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      {/* Advanced Integrations */}
+      <Section title="Advanced Integrations">
+        <button
+          type="button"
+          className="flex w-full items-center justify-between text-xs text-muted-foreground mb-2"
+          onClick={() => setShowAdvanced(!showAdvanced)}
+        >
+          <span>Optional paid providers — expand only if you need them</span>
+          <ChevronDown className={`h-4 w-4 transition-transform ${showAdvanced ? "rotate-180" : ""}`} />
+        </button>
+        {showAdvanced && (
+          <div className="space-y-2">
+            {(s.advancedIntegrations || []).map((p: any) => (
+              <ProviderCard
+                key={p.id}
+                name={p.name}
+                description={p.description}
+                configured={p.configured}
+                pricingNote={p.pricingNote}
+                setupSteps={p.setupSteps}
+                onHide={() => hideProvider(p.id, true)}
+              />
+            ))}
+          </div>
+        )}
+      </Section>
+
+      {/* Compliance */}
+      <Section title="Compliance / Suppression List">
+        <ul className="mb-3 list-disc space-y-1 pl-4 text-[11px] text-muted-foreground">
+          {(s.compliance?.rules || []).map((r: string) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
+        <div className="grid gap-2 md:grid-cols-3">
+          <Input placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+          <Input placeholder="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+          <Input placeholder="Reason" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
+        </div>
+        <Button size="sm" className="mt-2" onClick={addSuppression}>Add to suppression list</Button>
+        <div className="mt-3 space-y-1 text-xs">
+          {suppressions.map((x) => (
+            <div key={x.id} className="rounded border border-white/10 px-3 py-2">
+              {x.email || x.phone} — {x.reason}
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      {/* Quick copy templates */}
+      <Section title="WhatsApp / Instagram quick copy">
+        <div className="space-y-2">
+          {data?.quickReplies?.map((t: { id: string; label: string; text: string }) => (
+            <div key={t.id} className="rounded border border-white/10 p-3 text-xs">
               <div className="mb-1 flex items-center justify-between">
                 <span className="font-medium">{t.label}</span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={async () => {
-                    const ok = await copyToClipboard(t.text);
-                    if (ok) toast.success("Copied");
-                  }}
-                >
-                  Copy
-                </Button>
+                <Button size="sm" variant="outline" onClick={async () => {
+                  if (await copyToClipboard(t.text)) toast.success("Copied");
+                }}>Copy</Button>
               </div>
               <p className="text-muted-foreground whitespace-pre-wrap">{t.text}</p>
             </div>
           ))}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <button
-            type="button"
-            className="flex w-full items-center justify-between text-left"
-            onClick={() => setShowLater(!showLater)}
-          >
-            <CardTitle>Coming later (Phase 2+)</CardTitle>
-            <ChevronDown className={`h-4 w-4 transition-transform ${showLater ? "rotate-180" : ""}`} />
-          </button>
-        </CardHeader>
-        {showLater && (
-          <CardContent className="grid gap-2 md:grid-cols-2 text-xs">
-            {Object.entries(comingLater).map(([key, val]: [string, any]) => (
-              <div key={key} className="flex items-center justify-between rounded border border-white/10 px-3 py-2">
-                <span>{val.label}</span>
-                <Badge variant="outline" className="text-muted-foreground">
-                  Not configured
-                </Badge>
-              </div>
-            ))}
-          </CardContent>
-        )}
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Pipeline stages</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
-          {PIPELINE_STAGES.map((stage) => (
-            <span key={stage} className="rounded-full border border-white/10 px-3 py-1 text-xs">
-              {stage}
-            </span>
-          ))}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Suppression list (DNC / opt-out)</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="grid gap-2 md:grid-cols-3">
-            <Input placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-            <Input placeholder="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-            <Input placeholder="Reason" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
-          </div>
-          <Button size="sm" onClick={addSuppression}>Add to suppression list</Button>
-          <div className="space-y-1 text-xs">
-            {suppressions.map((s) => (
-              <div key={s.id} className="rounded border border-white/10 px-3 py-2">
-                {s.email || s.phone || s.linkedinUrl} — {s.reason}
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+        </div>
+      </Section>
     </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <Card className="border-white/10 bg-[#0f1525]">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm">{title}</CardTitle>
+      </CardHeader>
+      <CardContent>{children}</CardContent>
+    </Card>
   );
 }
 
 function StatusRow({ label, ok }: { label: string; ok?: boolean }) {
   return (
-    <div className="flex items-center gap-2">
-      {ok ? (
-        <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-      ) : (
-        <Circle className="h-4 w-4 text-amber-400" />
-      )}
+    <div className="flex items-center gap-2 text-xs">
+      {ok ? <CheckCircle2 className="h-4 w-4 text-emerald-400" /> : <Circle className="h-4 w-4 text-muted-foreground" />}
       <span>{label}</span>
-      <Badge variant="outline" className={ok ? "border-emerald-500/40 text-emerald-300" : "border-amber-500/40 text-amber-300"}>
-        {ok ? "Connected" : "Setup needed"}
+      <Badge variant="outline" className={ok ? "border-emerald-500/40 text-emerald-300" : "text-muted-foreground"}>
+        {ok ? "Connected" : "Not connected"}
       </Badge>
+    </div>
+  );
+}
+
+function ProviderCard({
+  name, description, configured, pricingNote, setupSteps, onHide,
+}: {
+  name: string; description: string; configured: boolean; pricingNote?: string;
+  setupSteps?: string[]; onHide?: () => void;
+}) {
+  return (
+    <div className="rounded-lg border border-white/10 p-3 text-xs">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <div className="font-medium">{name}</div>
+          <p className="text-muted-foreground mt-1">{description}</p>
+          {pricingNote && <p className="text-[10px] text-amber-300/80 mt-1">{pricingNote}</p>}
+        </div>
+        <Badge variant="outline" className={configured ? "border-emerald-500/40 text-emerald-300" : "text-muted-foreground"}>
+          {configured ? "Connected" : "Not connected"}
+        </Badge>
+      </div>
+      {!configured && setupSteps && (
+        <ol className="mt-2 list-decimal space-y-0.5 pl-4 text-[10px] text-muted-foreground">
+          {setupSteps.map((step) => <li key={step}>{step}</li>)}
+        </ol>
+      )}
+      <div className="mt-2 flex gap-2">
+        <Button size="sm" variant="outline" asChild>
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">
+            <ExternalLink className="h-3 w-3" /> Setup docs
+          </a>
+        </Button>
+        {onHide && (
+          <Button size="sm" variant="ghost" onClick={onHide}>Hide</Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function CopyField({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <div className="mb-1 font-medium">{label}</div>
+      <div className="flex gap-2">
+        <code className="flex-1 rounded border border-white/10 bg-[#0a0e1a] px-2 py-1 break-all">{value}</code>
+        <Button size="sm" variant="outline" onClick={async () => {
+          if (await copyToClipboard(value)) toast.success("Copied");
+        }}>Copy</Button>
+      </div>
     </div>
   );
 }

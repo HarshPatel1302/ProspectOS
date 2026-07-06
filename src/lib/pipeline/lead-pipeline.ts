@@ -1,9 +1,9 @@
 import { prisma } from "@/lib/db/prisma";
 import { COURSE_CATALOG } from "@/lib/constants";
-import {
-  ClaudeAIProvider,
-  createFallbackScore,
-} from "@/lib/providers/claude-ai-provider";
+import { createFallbackScore } from "@/lib/providers/claude-ai-provider";
+import { getActiveAIProvider } from "@/lib/config/app-mode";
+import { scoreLeadWithAI } from "@/lib/providers/ai-resolver";
+import { assertOutreachAllowed } from "@/lib/compliance/rules";
 import { PassThroughEnrichmentProvider } from "@/lib/providers/pass-through-enrichment";
 import { getLeadSourceProvider } from "@/lib/providers/registry";
 import type { EnrichedLead, LeadScoreResult, SearchPlan } from "@/types";
@@ -29,7 +29,6 @@ export async function runLeadPipeline(options: {
   const { leadListId, searchPlan, source } = options;
   const leadSource = getLeadSourceProvider(source);
   const enrichment = new PassThroughEnrichmentProvider();
-  const claude = new ClaudeAIProvider();
   const providerName =
     leadSource.name === "apify"
       ? ProviderName.apify
@@ -58,16 +57,7 @@ export async function runLeadPipeline(options: {
   const createdLeadIds: string[] = [];
 
   for (const lead of deduped) {
-    let scoreResult: LeadScoreResult;
-    try {
-      if (claude.isConfigured() && !options.skipScoring) {
-        scoreResult = await claude.score(lead, courses);
-      } else {
-        scoreResult = createFallbackScore(lead);
-      }
-    } catch {
-      scoreResult = createFallbackScore(lead);
-    }
+    const scoreResult = await scoreLeadWithAI(lead, courses, options.skipScoring);
 
     const matchedCourse = await resolveCourseMatch(scoreResult.best_course_match);
 
@@ -172,7 +162,6 @@ export async function rescoreLead(leadId: string) {
   });
   if (!lead) throw new Error("Lead not found");
 
-  const claude = new ClaudeAIProvider();
   const courses = await prisma.course.findMany({ where: { active: true } });
 
   const enriched: EnrichedLead = {
@@ -192,14 +181,7 @@ export async function rescoreLead(leadId: string) {
     dataConfidence: lead.dataConfidence,
   };
 
-  let scoreResult: LeadScoreResult;
-  try {
-    scoreResult = claude.isConfigured()
-      ? await claude.score(enriched, courses)
-      : createFallbackScore(enriched);
-  } catch {
-    scoreResult = createFallbackScore(enriched);
-  }
+  const scoreResult = await scoreLeadWithAI(enriched, courses);
 
   const matchedCourse = await resolveCourseMatch(scoreResult.best_course_match);
 
@@ -207,6 +189,7 @@ export async function rescoreLead(leadId: string) {
     where: { id: leadId },
     data: {
       aiScore: scoreResult.score,
+      scoreTier: scoreResult.tier,
       aiScoreReason: scoreResult.one_line_reason,
       scoreBreakdownJson: scoreResult.breakdown as object,
       buyingIntentSignalsJson: scoreResult.signals as object[],
@@ -233,17 +216,14 @@ export async function generateLeadOutreach(leadId: string) {
   });
   if (!lead) throw new Error("Lead not found");
 
-  const blocked = await isSuppressed(lead);
-  if (blocked.blocked) {
-    throw new Error(blocked.reason || "Lead is suppressed");
-  }
+  assertOutreachAllowed(lead);
 
   const course =
     lead.courseMatch ||
     (await prisma.course.findFirst({ where: { active: true } })) ||
     COURSE_CATALOG[0];
 
-  const claude = new ClaudeAIProvider();
+  const activeAI = getActiveAIProvider();
   const enriched: EnrichedLead = {
     name: lead.name,
     title: lead.title,
@@ -261,12 +241,14 @@ export async function generateLeadOutreach(leadId: string) {
     dataConfidence: lead.dataConfidence,
   };
 
-  const variants = claude.isConfigured()
-    ? await claude.generateMessages(enriched, {
-        name: course.name,
-        fee: "fee" in course ? (course as { fee: number }).fee : 55000,
-        duration: "duration" in course ? (course as { duration: string }).duration : "4 months",
-      })
+  const courseInfo = {
+    name: course.name,
+    fee: "fee" in course ? (course as { fee: number }).fee : 55000,
+    duration: "duration" in course ? (course as { duration: string }).duration : "4 months",
+  };
+
+  const variants = activeAI.outreach
+    ? await activeAI.outreach.generateMessages(enriched, courseInfo)
     : createFallbackOutreach(enriched, course.name);
 
   const messages = [];

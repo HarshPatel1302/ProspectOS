@@ -1,0 +1,6 @@
+name,phone,email,location,currentStatus,whatTheyAreLookingFor,linkedinUrl,source
+Rahul Sharma,9876543210,rahul@email.com,"Mumbai, Maharashtra",Final year BCA,Data Science job-oriented course,,csv_import
+Priya Patel,9123456789,,"Pune, Maharashtra",Fresher,Full Stack Development internship,,csv_import
+Amit Kumar,,amit.kumar@gmail.com,"Nashik, Maharashtra",Working professional,Cyber Security career switch,,manual
+Sneha Reddy,9988776655,sneha@email.com,"Hyderabad, Telangana",College student,AI / Machine Learning course,,whatsapp
+Vikram Singh,9812345678,,"Delhi, Delhi",Job seeker,Cloud Computing AWS training,,instagram

@@ -6,6 +6,7 @@ import {
   CalendarClock,
   LayoutDashboard,
   Settings,
+  Upload,
   Users,
   Zap,
 } from "lucide-react";
@@ -15,15 +16,16 @@ import { CreditsUsageBar } from "@/components/layout/CreditsUsageBar";
 const nav = [
   { href: "/dashboard", label: "Dashboard", subtitle: "Today's work", icon: LayoutDashboard },
   { href: "/leads", label: "Leads", subtitle: "All students", icon: Users },
+  { href: "/import", label: "Import", subtitle: "CSV & paste", icon: Upload },
   { href: "/follow-ups", label: "Follow-ups", subtitle: "Due today", icon: CalendarClock },
-  { href: "/settings", label: "Settings", subtitle: "Tally & AI", icon: Settings },
+  { href: "/settings", label: "Settings", subtitle: "Workspace", icon: Settings },
 ];
 
 export function Sidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-white/10 bg-[#0f1525] md:flex">
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-white/10 bg-[#111827] md:flex">
       <div className="flex h-14 items-center gap-2 border-b border-white/10 px-4">
         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600">
           <Zap className="h-4 w-4 text-white" />

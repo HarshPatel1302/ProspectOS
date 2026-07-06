@@ -37,8 +37,10 @@ export async function PATCH(
       where: { id },
       data: {
         notes: parsed.notes,
+        callNotes: parsed.callNotes,
+        remarks: parsed.remarks,
         pipelineStage: parsed.pipelineStage as PipelineStage | undefined,
-        nextFollowUpAt: parsed.nextFollowUpAt ? new Date(parsed.nextFollowUpAt) : parsed.nextFollowUpAt,
+        nextFollowUpAt: parsed.nextFollowUpAt ? new Date(parsed.nextFollowUpAt) : undefined,
         doNotContact: parsed.doNotContact,
         unsubscribed: parsed.unsubscribed,
       },

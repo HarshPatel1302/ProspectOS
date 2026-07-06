@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 const mobileNav = [
   { href: "/dashboard", label: "Home", icon: LayoutDashboard },
   { href: "/leads", label: "Leads", icon: Users },
+  { href: "/import", label: "Import", icon: Upload },
   { href: "/follow-ups", label: "Follow-ups", icon: CalendarClock },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
@@ -27,36 +28,9 @@ export function Topbar() {
     router.push(`/leads?search=${encodeURIComponent(search.trim())}`);
   }
 
-  async function handleCsvImport(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const formData = new FormData();
-    formData.append("file", file);
-
-    try {
-      const res = await fetch("/api/leads/import-csv", { method: "POST", body: formData });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Import failed");
-
-      const parts = [`Imported ${data.imported} leads`];
-      if (data.duplicates > 0) parts.push(`${data.duplicates} duplicates skipped`);
-      if (data.errors?.length > 0) parts.push(`${data.errors.length} rows failed`);
-      toast.success(parts.join(" · "));
-
-      if (data.errors?.length > 0) {
-        toast.message("Import warnings", {
-          description: data.errors.slice(0, 3).join("; "),
-          duration: 10000,
-        });
-      }
-
-      router.push("/leads");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "CSV import failed");
-    } finally {
-      e.target.value = "";
-    }
+  function handleCsvImport(e: React.ChangeEvent<HTMLInputElement>) {
+    router.push("/import?method=csv");
+    e.target.value = "";
   }
 
   return (

@@ -1,12 +1,10 @@
 import { prisma } from "@/lib/db/prisma";
+import { assertLeadCanBeImported, sanitizeContact } from "@/lib/compliance/rules";
 import { calculateDataConfidence } from "@/lib/pipeline/confidence";
 import { getLeadDedupeKey } from "@/lib/pipeline/dedupe";
-import { isSuppressed } from "@/lib/pipeline/suppression";
-import {
-  ClaudeAIProvider,
-  createFallbackScore,
-} from "@/lib/providers/claude-ai-provider";
-import { PipelineStage, ProviderName } from "@prisma/client";
+import { createFollowUpSequence } from "@/lib/followups/sequence";
+import { getAIProviderName, scoreLeadWithAI } from "@/lib/providers/ai-resolver";
+import { PipelineStage, ScoreTier } from "@prisma/client";
 import type { EnrichedLead, RawLead } from "@/types";
 
 export type InboundLeadInput = {
@@ -15,6 +13,15 @@ export type InboundLeadInput = {
   leadListName?: string;
   skipScoring?: boolean;
 };
+
+function parseLocationParts(location?: string | null) {
+  if (!location) return { city: null, state: null, area: null };
+  const parts = location.split(",").map((p) => p.trim()).filter(Boolean);
+  if (parts.length >= 2) {
+    return { city: parts[0], state: parts[parts.length - 1], area: parts.slice(1, -1).join(", ") || null };
+  }
+  return { city: parts[0] || null, state: null, area: null };
+}
 
 async function getOrCreateInboundList(name: string, source: string) {
   const existing = await prisma.leadList.findFirst({
@@ -64,20 +71,31 @@ async function findDuplicateLead(raw: RawLead) {
   });
 }
 
+function toScoreTier(tier: string): ScoreTier {
+  if (tier === "hot" || tier === "warm" || tier === "cold") return tier;
+  return "unscored";
+}
+
 export async function importInboundLead(input: InboundLeadInput) {
-  const { raw, notes, leadListName, skipScoring } = input;
+  const { raw: rawInput, notes, leadListName, skipScoring } = input;
+
+  const raw: RawLead = {
+    ...rawInput,
+    email: sanitizeContact(rawInput.email),
+    phone: sanitizeContact(rawInput.phone),
+  };
 
   if (!raw.name?.trim()) {
     throw new Error("Lead name is required");
   }
 
-  const blocked = await isSuppressed({
+  const canImport = await assertLeadCanBeImported({
     email: raw.email,
     phone: raw.phone,
     linkedinUrl: raw.linkedinUrl,
   });
-  if (blocked.blocked) {
-    throw new Error(blocked.reason || "Lead is suppressed");
+  if (!canImport.ok) {
+    throw new Error(canImport.reason);
   }
 
   const duplicate = await findDuplicateLead(raw);
@@ -98,18 +116,10 @@ export async function importInboundLead(input: InboundLeadInput) {
   };
 
   const courses = await prisma.course.findMany({ where: { active: true } });
-  const claude = new ClaudeAIProvider();
-
-  let scoreResult;
-  try {
-    scoreResult = claude.isConfigured() && !skipScoring
-      ? await claude.score(enriched, courses)
-      : createFallbackScore(enriched);
-  } catch {
-    scoreResult = createFallbackScore(enriched);
-  }
-
+  const scoreResult = await scoreLeadWithAI(enriched, courses, skipScoring);
   const matchedCourse = await resolveCourseMatch(scoreResult.best_course_match);
+  const locationParts = parseLocationParts(raw.location);
+  const dedupeKey = getLeadDedupeKey(raw);
 
   const lead = await prisma.lead.create({
     data: {
@@ -117,27 +127,38 @@ export async function importInboundLead(input: InboundLeadInput) {
       name: raw.name,
       title: raw.title,
       college: raw.college,
+      collegeOrCompany: raw.college || raw.company || undefined,
       email: raw.email,
       emailStatus: raw.email ? "Unverified" : "Missing",
       phone: raw.phone,
       phoneStatus: raw.phone ? "Unverified" : "Missing",
+      whatsappNumber: raw.phone || undefined,
       linkedinUrl: raw.linkedinUrl,
       educationStream: raw.educationStream,
       currentStatus: raw.currentStatus,
       whatTheyAreLookingFor: raw.whatTheyAreLookingFor,
+      courseInterest: raw.whatTheyAreLookingFor || undefined,
       location: raw.location,
+      city: locationParts.city,
+      state: locationParts.state,
+      area: locationParts.area,
       source: raw.source,
       sourceUrl: raw.sourceUrl,
       sourceEvidenceText: raw.sourceEvidenceText,
       dataConfidence: enriched.dataConfidence,
       courseMatchId: matchedCourse?.id,
+      courseFee: matchedCourse?.fee,
+      duration: matchedCourse?.duration,
       aiScore: scoreResult.score,
+      scoreTier: toScoreTier(scoreResult.tier),
       aiScoreReason: scoreResult.one_line_reason,
       scoreBreakdownJson: scoreResult.breakdown as object,
       buyingIntentSignalsJson: scoreResult.signals as object[],
       pipelineStage: PipelineStage.Scored,
       nextFollowUpAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      duplicateKey: dedupeKey || undefined,
       notes: notes || undefined,
+      assignedTo: "Harsh",
     },
   });
 
@@ -168,21 +189,11 @@ export async function importInboundLead(input: InboundLeadInput) {
     data: { totalLeads: { increment: 1 } },
   });
 
-  if (scoreResult.tier === "hot" || scoreResult.score >= 8) {
-    await prisma.followUpTask.create({
-      data: {
-        leadId: lead.id,
-        channel: raw.phone ? "whatsapp" : "email",
-        title: `Call new hot lead: ${raw.name}`,
-        description: scoreResult.recommended_next_action,
-        dueAt: new Date(),
-      },
-    });
-  }
+  await createFollowUpSequence(lead.id);
 
   await prisma.providerRun.create({
     data: {
-      provider: ProviderName.claude,
+      provider: getAIProviderName(),
       inputJson: { source: raw.source, name: raw.name },
       outputJson: { leadId: lead.id, score: scoreResult.score },
       status: "completed",

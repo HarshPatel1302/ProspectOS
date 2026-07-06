@@ -5,7 +5,12 @@ export const TARGET_LOCATIONS = [
   "Panvel",
   "Thane",
   "Pune",
+  "Nashik",
   "Bhopal",
+  "Delhi",
+  "Bengaluru",
+  "Hyderabad",
+  "Ahmedabad",
 ] as const;
 
 export const COMPANY_INFO = {

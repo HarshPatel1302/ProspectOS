@@ -25,8 +25,8 @@ export function shouldCallLead(score: number | null | undefined, hasPhone: boole
 }
 
 export const TIER_STYLES: Record<LeadTier, string> = {
-  hot: "border-red-500/40 bg-red-500/15 text-red-300",
+  hot: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
   warm: "border-amber-500/40 bg-amber-500/15 text-amber-200",
-  cold: "border-slate-500/40 bg-slate-500/15 text-slate-300",
+  cold: "border-red-500/40 bg-red-500/15 text-red-300",
   unscored: "border-white/10 bg-white/5 text-muted-foreground",
 };

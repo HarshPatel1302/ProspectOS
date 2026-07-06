@@ -75,6 +75,28 @@ enum ProviderName {
   apollo
   scrapegraph
   claude
+  gemini
+}
+
+enum ConsentStatus {
+  Unknown
+  OptIn
+  OptOut
+}
+
+enum WhatsappStatus {
+  Unknown
+  NotSent
+  Sent
+  Replied
+  OptOut
+}
+
+enum ScoreTier {
+  hot
+  warm
+  cold
+  unscored
 }
 
 enum LeadListStatus {
@@ -86,14 +108,17 @@ enum LeadListStatus {
 }
 
 model Course {
-  id          String   @id @default(cuid())
-  name        String   @unique
-  fee         Int
-  duration    String
-  description String   @db.Text
-  active      Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id                  String   @id @default(cuid())
+  name                String   @unique
+  fee                 Int
+  duration            String
+  description         String   @db.Text
+  placementGuarantee  String?  @db.Text
+  gstNote             String?  @default("GST excluded 18%")
+  highlightsJson      Json?
+  active              Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 
   leadLists LeadList[]
   leads     Lead[]
@@ -119,46 +144,65 @@ model LeadList {
 }
 
 model Lead {
-  id                     String        @id @default(cuid())
-  serialNo               Int           @default(autoincrement())
+  id                     String         @id @default(cuid())
+  serialNo               Int            @default(autoincrement())
   leadListId             String?
   name                   String
   title                  String?
   company                String?
   college                String?
+  collegeOrCompany       String?
   email                  String?
-  emailStatus            EmailStatus   @default(Unknown)
+  emailStatus            EmailStatus    @default(Unknown)
   phone                  String?
-  phoneStatus            PhoneStatus   @default(Unknown)
+  phoneStatus            PhoneStatus    @default(Unknown)
+  whatsappNumber         String?
+  whatsappStatus         WhatsappStatus @default(Unknown)
   linkedinUrl            String?
+  instagramUrl           String?
   twitterUrl             String?
   website                String?
   industry               String?
   educationStream        String?
+  graduationYear         Int?
   currentStatus          String?
-  whatTheyAreLookingFor  String?       @db.Text
+  whatTheyAreLookingFor  String?        @db.Text
+  courseInterest         String?
+  courseFee              Int?
+  duration               String?
   location               String?
+  city                   String?
+  state                  String?
+  area                   String?
   teamSize               String?
   foundedYear            Int?
   fundingStage           String?
   revenueEstimate        String?
   source                 String
   sourceUrl              String?
-  sourceEvidenceText     String?       @db.Text
-  dataConfidence         Int           @default(0)
+  sourceEvidenceText     String?        @db.Text
+  dataConfidence         Int            @default(0)
   courseMatchId          String?
   aiScore                Int?
+  scoreTier              ScoreTier      @default(unscored)
   aiScoreReason          String?
   scoreBreakdownJson     Json?
   buyingIntentSignalsJson Json?
-  pipelineStage          PipelineStage @default(New)
+  skillsKeywordsFound    Json?
+  pipelineStage          PipelineStage  @default(New)
   nextFollowUpAt         DateTime?
   lastContactedAt        DateTime?
-  unsubscribed           Boolean       @default(false)
-  doNotContact           Boolean       @default(false)
-  notes                  String?       @db.Text
-  createdAt              DateTime      @default(now())
-  updatedAt              DateTime      @updatedAt
+  followUpCount          Int            @default(0)
+  callNotes              String?        @db.Text
+  remarks                String?        @db.Text
+  consentStatus          ConsentStatus  @default(Unknown)
+  assignedTo             String?        @default("Harsh")
+  duplicateKey           String?
+  unsubscribed           Boolean        @default(false)
+  doNotContact           Boolean        @default(false)
+  notes                  String?        @db.Text
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
 
   leadList         LeadList?          @relation(fields: [leadListId], references: [id])
   courseMatch      Course?            @relation(fields: [courseMatchId], references: [id])
@@ -173,6 +217,10 @@ model Lead {
   @@index([aiScore])
   @@index([pipelineStage])
   @@index([leadListId])
+  @@index([city])
+  @@index([duplicateKey])
+  @@index([doNotContact])
+  @@index([scoreTier])
 }
 
 model LeadSignal {

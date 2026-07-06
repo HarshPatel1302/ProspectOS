@@ -2,19 +2,22 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 const statLabels: Record<string, string> = {
   totalLeads: "Total Leads",
+  hotLeads: "Hot Leads",
+  warmLeads: "Warm Leads",
+  coldLeads: "Cold Leads",
+  interestedLeads: "Interested",
+  convertedLeads: "Converted",
+  dncLeads: "DNC",
   emailsFound: "Emails Found",
   phonesFound: "Phone Numbers",
-  averageAiScore: "Avg AI Score",
-  highIntentCount: "High Intent",
   followUpsDueToday: "Follow-ups Due",
-  callsDueToday: "Calls Due Today",
 };
 
 export function StatsCards({ stats }: { stats: Record<string, number> }) {
   return (
-    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4 2xl:grid-cols-7">
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
       {Object.entries(statLabels).map(([key, label]) => (
-        <Card key={key}>
+        <Card key={key} className="border-white/10 bg-[#0f1525]">
           <CardHeader className="pb-1">
             <CardTitle className="text-[11px] font-medium text-muted-foreground">{label}</CardTitle>
           </CardHeader>

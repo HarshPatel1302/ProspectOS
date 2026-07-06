@@ -20,29 +20,53 @@ export function withRealLeadsOnly(
 }
 
 export function buildLeadWhere(query: URLSearchParams): Prisma.LeadWhereInput {
+  const excludeDnc = query.get("excludeDnc") !== "false";
+
   const filters: LeadFilters = {
     scoreTier: (query.get("scoreTier") as LeadFilters["scoreTier"]) || undefined,
     hasEmail: query.get("hasEmail") === "true" ? true : undefined,
     hasPhone: query.get("hasPhone") === "true" ? true : undefined,
     location: query.get("location") || undefined,
+    city: query.get("city") || undefined,
+    courseInterest: query.get("courseInterest") || undefined,
     pipelineStage: (query.get("pipelineStage") as PipelineStage) || undefined,
     source: query.get("source") || undefined,
     followUpDue: query.get("followUpDue") === "true" ? true : undefined,
+    excludeDnc,
     search: query.get("search") || undefined,
     leadListId: query.get("leadListId") || undefined,
   };
 
   const where: Prisma.LeadWhereInput = {};
+  const andClauses: Prisma.LeadWhereInput[] = [];
+
+  if (excludeDnc) {
+    andClauses.push({ doNotContact: false });
+    andClauses.push({ pipelineStage: { not: PipelineStage.DNC } });
+  }
 
   if (filters.leadListId) where.leadListId = filters.leadListId;
   if (filters.location) where.location = { contains: filters.location, mode: "insensitive" };
+  if (filters.city) where.city = { contains: filters.city, mode: "insensitive" };
+  if (filters.courseInterest) {
+    andClauses.push({
+      OR: [
+        { courseInterest: { contains: filters.courseInterest, mode: "insensitive" } },
+        { whatTheyAreLookingFor: { contains: filters.courseInterest, mode: "insensitive" } },
+      ],
+    });
+  }
   if (filters.pipelineStage) where.pipelineStage = filters.pipelineStage;
   if (filters.source) where.source = filters.source;
   if (filters.hasEmail) where.email = { not: null };
   if (filters.hasPhone) where.phone = { not: null };
   if (filters.followUpDue) {
     where.nextFollowUpAt = { lte: new Date() };
-    where.pipelineStage = { notIn: [PipelineStage.Converted, PipelineStage.DNC, PipelineStage.NotInterested] };
+    andClauses.push({
+      pipelineStage: {
+        notIn: [PipelineStage.Converted, PipelineStage.DNC, PipelineStage.NotInterested],
+      },
+    });
   }
 
   if (filters.scoreTier === "hot") where.aiScore = { gte: 8 };
@@ -50,12 +74,19 @@ export function buildLeadWhere(query: URLSearchParams): Prisma.LeadWhereInput {
   if (filters.scoreTier === "cold") where.aiScore = { lt: 5 };
 
   if (filters.search) {
-    where.OR = [
-      { name: { contains: filters.search, mode: "insensitive" } },
-      { email: { contains: filters.search, mode: "insensitive" } },
-      { phone: { contains: filters.search, mode: "insensitive" } },
-      { location: { contains: filters.search, mode: "insensitive" } },
-    ];
+    andClauses.push({
+      OR: [
+        { name: { contains: filters.search, mode: "insensitive" } },
+        { email: { contains: filters.search, mode: "insensitive" } },
+        { phone: { contains: filters.search, mode: "insensitive" } },
+        { location: { contains: filters.search, mode: "insensitive" } },
+        { city: { contains: filters.search, mode: "insensitive" } },
+      ],
+    });
+  }
+
+  if (andClauses.length) {
+    where.AND = andClauses;
   }
 
   return withRealLeadsOnly(where);
