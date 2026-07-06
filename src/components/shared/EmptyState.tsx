@@ -1,0 +1,27 @@
+import { Inbox } from "lucide-react";
+import { Button } from "@/components/ui/button";
+
+export function EmptyState({
+  title,
+  description,
+  actionLabel,
+  onAction,
+}: {
+  title: string;
+  description: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
+  return (
+    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-white/10 bg-[#0f1525]/50 px-6 py-16 text-center">
+      <Inbox className="mb-4 h-10 w-10 text-muted-foreground" />
+      <h3 className="text-sm font-semibold">{title}</h3>
+      <p className="mt-2 max-w-md text-xs text-muted-foreground">{description}</p>
+      {actionLabel && onAction && (
+        <Button className="mt-4" size="sm" onClick={onAction}>
+          {actionLabel}
+        </Button>
+      )}
+    </div>
+  );
+}

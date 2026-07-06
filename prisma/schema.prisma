@@ -1,0 +1,296 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PipelineStage {
+  New
+  Enriched
+  Scored
+  EmailDrafted
+  Contacted
+  FollowUp1
+  FollowUp2
+  Interested
+  CallBooked
+  Converted
+  NotInterested
+  NotFit
+  DNC
+}
+
+enum EmailStatus {
+  Unknown
+  Verified
+  Unverified
+  Invalid
+  Missing
+}
+
+enum PhoneStatus {
+  Unknown
+  Verified
+  Unverified
+  Invalid
+  Missing
+}
+
+enum OutreachChannel {
+  email
+  whatsapp
+  linkedin
+  call
+}
+
+enum MessageStatus {
+  draft
+  approved
+  sent
+  copied
+  skipped
+}
+
+enum CampaignStatus {
+  Draft
+  Approved
+  Running
+  Paused
+  Completed
+}
+
+enum TaskStatus {
+  pending
+  done
+  skipped
+}
+
+enum ProviderName {
+  mock
+  apify
+  phantombuster
+  apollo
+  scrapegraph
+  claude
+}
+
+enum LeadListStatus {
+  pending
+  planning
+  running
+  completed
+  failed
+}
+
+model Course {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  fee         Int
+  duration    String
+  description String   @db.Text
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  leadLists LeadList[]
+  leads     Lead[]
+  campaigns Campaign[]
+}
+
+model LeadList {
+  id             String         @id @default(cuid())
+  name           String
+  prompt         String         @db.Text
+  searchPlanJson Json?
+  location       String?
+  targetCourseId String?
+  source         String         @default("mock")
+  status         LeadListStatus @default(pending)
+  totalLeads     Int            @default(0)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  targetCourse Course?    @relation(fields: [targetCourseId], references: [id])
+  leads        Lead[]
+  campaigns    Campaign[]
+}
+
+model Lead {
+  id                     String        @id @default(cuid())
+  serialNo               Int           @default(autoincrement())
+  leadListId             String?
+  name                   String
+  title                  String?
+  company                String?
+  college                String?
+  email                  String?
+  emailStatus            EmailStatus   @default(Unknown)
+  phone                  String?
+  phoneStatus            PhoneStatus   @default(Unknown)
+  linkedinUrl            String?
+  twitterUrl             String?
+  website                String?
+  industry               String?
+  educationStream        String?
+  currentStatus          String?
+  whatTheyAreLookingFor  String?       @db.Text
+  location               String?
+  teamSize               String?
+  foundedYear            Int?
+  fundingStage           String?
+  revenueEstimate        String?
+  source                 String
+  sourceUrl              String?
+  sourceEvidenceText     String?       @db.Text
+  dataConfidence         Int           @default(0)
+  courseMatchId          String?
+  aiScore                Int?
+  aiScoreReason          String?
+  scoreBreakdownJson     Json?
+  buyingIntentSignalsJson Json?
+  pipelineStage          PipelineStage @default(New)
+  nextFollowUpAt         DateTime?
+  lastContactedAt        DateTime?
+  unsubscribed           Boolean       @default(false)
+  doNotContact           Boolean       @default(false)
+  notes                  String?       @db.Text
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+
+  leadList         LeadList?          @relation(fields: [leadListId], references: [id])
+  courseMatch      Course?            @relation(fields: [courseMatchId], references: [id])
+  signals          LeadSignal[]
+  outreachMessages OutreachMessage[]
+  followUpTasks    FollowUpTask[]
+  activities       Activity[]
+
+  @@index([email])
+  @@index([phone])
+  @@index([linkedinUrl])
+  @@index([aiScore])
+  @@index([pipelineStage])
+  @@index([leadListId])
+}
+
+model LeadSignal {
+  id         String   @id @default(cuid())
+  leadId     String
+  type       String
+  label      String
+  evidence   String   @db.Text
+  confidence Float    @default(0.5)
+  sourceUrl  String?
+  createdAt  DateTime @default(now())
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId])
+}
+
+model OutreachMessage {
+  id            String          @id @default(cuid())
+  leadId        String
+  campaignId    String?
+  channel       OutreachChannel
+  variantNumber Int             @default(1)
+  subject       String?
+  body          String          @db.Text
+  status        MessageStatus   @default(draft)
+  scheduledAt   DateTime?
+  sentAt        DateTime?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  lead     Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  campaign Campaign? @relation(fields: [campaignId], references: [id])
+
+  @@index([leadId])
+  @@index([campaignId])
+}
+
+model Campaign {
+  id               String         @id @default(cuid())
+  name             String
+  leadListId       String
+  courseId         String
+  status           CampaignStatus @default(Draft)
+  dailyLimit       Int            @default(50)
+  approvalRequired Boolean        @default(true)
+  sequenceJson     Json?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  leadList         LeadList          @relation(fields: [leadListId], references: [id])
+  course           Course            @relation(fields: [courseId], references: [id])
+  outreachMessages OutreachMessage[]
+  followUpTasks    FollowUpTask[]
+}
+
+model FollowUpTask {
+  id          String          @id @default(cuid())
+  leadId      String
+  campaignId  String?
+  channel     OutreachChannel @default(email)
+  title       String
+  description String          @db.Text
+  dueAt       DateTime
+  status      TaskStatus      @default(pending)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  lead     Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  campaign Campaign? @relation(fields: [campaignId], references: [id])
+
+  @@index([leadId])
+  @@index([dueAt])
+  @@index([status])
+}
+
+model Activity {
+  id           String   @id @default(cuid())
+  leadId       String
+  type         String
+  message      String   @db.Text
+  metadataJson Json?
+  createdAt    DateTime @default(now())
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId])
+}
+
+model ProviderRun {
+  id          String       @id @default(cuid())
+  provider    ProviderName
+  inputJson   Json?
+  outputJson  Json?
+  status      String       @default("completed")
+  error       String?      @db.Text
+  creditsUsed Int          @default(0)
+  createdAt   DateTime     @default(now())
+
+  @@index([provider])
+  @@index([createdAt])
+}
+
+model Suppression {
+  id          String   @id @default(cuid())
+  email       String?
+  phone       String?
+  linkedinUrl String?
+  reason      String
+  createdAt   DateTime @default(now())
+
+  @@index([email])
+  @@index([phone])
+  @@index([linkedinUrl])
+}
+
+model AppSetting {
+  id    String @id @default(cuid())
+  key   String @unique
+  value String @db.Text
+}

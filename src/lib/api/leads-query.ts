@@ -1,0 +1,68 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/db/prisma";
+import { PipelineStage, Prisma } from "@prisma/client";
+import type { LeadFilters, LeadSortField } from "@/types";
+
+export function buildLeadWhere(query: URLSearchParams): Prisma.LeadWhereInput {
+  const filters: LeadFilters = {
+    scoreTier: (query.get("scoreTier") as LeadFilters["scoreTier"]) || undefined,
+    hasEmail: query.get("hasEmail") === "true" ? true : undefined,
+    hasPhone: query.get("hasPhone") === "true" ? true : undefined,
+    location: query.get("location") || undefined,
+    pipelineStage: (query.get("pipelineStage") as PipelineStage) || undefined,
+    source: query.get("source") || undefined,
+    followUpDue: query.get("followUpDue") === "true" ? true : undefined,
+    search: query.get("search") || undefined,
+    leadListId: query.get("leadListId") || undefined,
+  };
+
+  const where: Prisma.LeadWhereInput = {};
+
+  if (filters.leadListId) where.leadListId = filters.leadListId;
+  if (filters.location) where.location = { contains: filters.location, mode: "insensitive" };
+  if (filters.pipelineStage) where.pipelineStage = filters.pipelineStage;
+  if (filters.source) where.source = filters.source;
+  if (filters.hasEmail) where.email = { not: null };
+  if (filters.hasPhone) where.phone = { not: null };
+  if (filters.followUpDue) {
+    where.nextFollowUpAt = { lte: new Date() };
+    where.pipelineStage = { notIn: [PipelineStage.Converted, PipelineStage.DNC, PipelineStage.NotInterested] };
+  }
+
+  if (filters.scoreTier === "hot") where.aiScore = { gte: 8 };
+  if (filters.scoreTier === "warm") where.aiScore = { gte: 5, lte: 7 };
+  if (filters.scoreTier === "cold") where.aiScore = { lt: 5 };
+
+  if (filters.search) {
+    where.OR = [
+      { name: { contains: filters.search, mode: "insensitive" } },
+      { email: { contains: filters.search, mode: "insensitive" } },
+      { phone: { contains: filters.search, mode: "insensitive" } },
+      { location: { contains: filters.search, mode: "insensitive" } },
+    ];
+  }
+
+  return where;
+}
+
+export function buildLeadOrderBy(query: URLSearchParams): Prisma.LeadOrderByWithRelationInput {
+  const sort = (query.get("sort") as LeadSortField) || "createdAt";
+  const dir = query.get("dir") === "asc" ? "asc" : "desc";
+
+  switch (sort) {
+    case "aiScore":
+      return { aiScore: dir };
+    case "name":
+      return { name: dir };
+    case "location":
+      return { location: dir };
+    case "nextFollowUpAt":
+      return { nextFollowUpAt: dir };
+    default:
+      return { createdAt: dir };
+  }
+}
+
+export function apiError(message: string, status = 400, details?: unknown) {
+  return NextResponse.json({ error: message, details }, { status });
+}

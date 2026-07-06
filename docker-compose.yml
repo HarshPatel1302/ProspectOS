@@ -1,0 +1,26 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: prospectos-postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: prospectos
+      POSTGRES_PASSWORD: prospectos
+      POSTGRES_DB: prospectos
+    volumes:
+      - prospectos_pg_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    container_name: prospectos-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - prospectos_redis_data:/data
+
+volumes:
+  prospectos_pg_data:
+  prospectos_redis_data:
