@@ -1,5 +1,8 @@
 # ProspectOS
 
+**Repository:** [github.com/HarshPatel1302/ProspectOS](https://github.com/HarshPatel1302/ProspectOS)  
+**Production:** [prospectos-zeta.vercel.app](https://prospectos-zeta.vercel.app)
+
 Lead generation, research, CRM, and outreach automation platform for **NDM SK Technology Pvt. Ltd.**
 
 ProspectOS helps you find students, freshers, and job seekers in Mumbai/Navi Mumbai/Kharghar/Panvel/Thane/Pune, score them with Claude AI, store them in a CRM, and generate copy-ready outreach (email, WhatsApp, LinkedIn, call scripts).
