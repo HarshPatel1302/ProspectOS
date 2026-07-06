@@ -1,0 +1,22 @@
+---
+description: Apply NDMSK sales counsellor skill for all ProspectOS and NDM SK CRM work
+alwaysApply: true
+---
+
+# NDMSK / ProspectOS project context
+
+This workspace is **ProspectOS** — the CRM for **NDM SK Technology Pvt. Ltd.** (NDMSK).
+
+On every task in this project, read and follow:
+
+`.cursor/skills/ndmsk-sales-counsellor/SKILL.md`
+
+Use it when working on leads, Tally imports, CSV intake, outreach copy, call scripts, course matching, fees/GST/placement wording, follow-ups, dashboard/CRM features, or any student sales workflow.
+
+Reference files (read when relevant):
+
+- `.cursor/skills/ndmsk-sales-counsellor/references/message-templates.md`
+- `.cursor/skills/ndmsk-sales-counsellor/references/call-script.md`
+- `.cursor/skills/ndmsk-sales-counsellor/references/daily-report-format.md`
+
+Real leads only: Tally form, CSV import, Add Lead — no mock/search leads.

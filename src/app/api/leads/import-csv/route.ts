@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import Papa from "papaparse";
-import { prisma } from "@/lib/db/prisma";
 import { CSV_IMPORT_COLUMNS } from "@/lib/csv";
-import { PipelineStage } from "@prisma/client";
+import { importInboundLead } from "@/lib/pipeline/import-lead";
 import { apiError } from "@/lib/api/leads-query";
+import type { RawLead } from "@/types";
 
 export async function POST(request: NextRequest) {
   try {
@@ -24,33 +24,62 @@ export async function POST(request: NextRequest) {
       return apiError("Invalid CSV file", 400, parsed.errors);
     }
 
-    const created = [];
-    for (const row of parsed.data) {
-      if (!row.name) continue;
+    const results: { created: number; duplicates: number; errors: string[] } = {
+      created: 0,
+      duplicates: 0,
+      errors: [],
+    };
+    const leads = [];
 
-      const lead = await prisma.lead.create({
-        data: {
-          name: row.name,
-          phone: row.phone || null,
-          email: row.email || null,
-          linkedinUrl: row.linkedinUrl || null,
-          location: row.location || null,
-          currentStatus: row.currentStatus || null,
-          whatTheyAreLookingFor: row.whatTheyAreLookingFor || null,
-          source: row.source || "csv_import",
-          notes: row.notes || null,
-          pipelineStage: PipelineStage.New,
-          emailStatus: row.email ? "Unverified" : "Missing",
-          phoneStatus: row.phone ? "Unverified" : "Missing",
-        },
-      });
-      created.push(lead);
+    for (const row of parsed.data) {
+      if (!row.name?.trim()) continue;
+
+      const raw: RawLead = {
+        name: row.name.trim(),
+        phone: row.phone?.trim() || null,
+        email: row.email?.trim() || null,
+        linkedinUrl: row.linkedinUrl?.trim() || null,
+        location: row.location?.trim() || null,
+        currentStatus: row.currentStatus?.trim() || null,
+        whatTheyAreLookingFor: row.whatTheyAreLookingFor?.trim() || null,
+        source: row.source?.trim() || "csv_import",
+        sourceUrl: null,
+        sourceEvidenceText: `CSV import: ${row.whatTheyAreLookingFor || row.notes || "spreadsheet row"}`,
+        buyingIntentSignals: row.whatTheyAreLookingFor
+          ? [{ label: "Course interest", evidence: row.whatTheyAreLookingFor, confidence: 0.7 }]
+          : [],
+      };
+
+      if (!raw.phone && !raw.email) {
+        results.errors.push(`${raw.name}: missing phone and email`);
+        continue;
+      }
+
+      try {
+        const result = await importInboundLead({
+          raw,
+          notes: row.notes || undefined,
+          leadListName: "CSV Import Leads",
+        });
+        if (result.duplicate) {
+          results.duplicates += 1;
+        } else {
+          results.created += 1;
+          leads.push(result.lead);
+        }
+      } catch (err) {
+        results.errors.push(
+          `${raw.name}: ${err instanceof Error ? err.message : "import failed"}`
+        );
+      }
     }
 
     return NextResponse.json({
-      imported: created.length,
+      imported: results.created,
+      duplicates: results.duplicates,
+      errors: results.errors,
       columns: CSV_IMPORT_COLUMNS,
-      leads: created,
+      leads,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "CSV import failed";

@@ -1,7 +1,6 @@
 import { ProviderNotConfiguredError } from "./types";
 import type { SearchPlan } from "@/types";
 import type { LeadSourceProvider } from "./types";
-import { MockLeadProvider } from "./mock-lead-provider";
 
 export class ApifyLinkedInProvider implements LeadSourceProvider {
   name = "apify";
@@ -79,7 +78,6 @@ export class ScrapeGraphProvider {
 
 export function getProviderStatus() {
   return {
-    mock: { configured: true, label: "Mock Lead Provider" },
     apify: {
       configured: !!process.env.APIFY_TOKEN,
       label: "Apify LinkedIn",
@@ -111,5 +109,15 @@ export function getLeadSourceProvider(source?: string): LeadSourceProvider {
   if (source === "phantombuster" && process.env.PHANTOMBUSTER_API_KEY) {
     return new PhantomBusterLinkedInProvider();
   }
-  return new MockLeadProvider();
+  if (process.env.APIFY_TOKEN) {
+    return new ApifyLinkedInProvider();
+  }
+  if (process.env.PHANTOMBUSTER_API_KEY) {
+    return new PhantomBusterLinkedInProvider();
+  }
+
+  throw new ProviderNotConfiguredError(
+    "Outbound lead search",
+    "APIFY_TOKEN or PHANTOMBUSTER_API_KEY. Real leads come from your Tally form webhook or Add Lead."
+  );
 }

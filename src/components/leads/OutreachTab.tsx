@@ -16,10 +16,12 @@ type Message = {
 };
 
 export function OutreachTab({
+  leadId,
   messages,
   onGenerate,
   loading,
 }: {
+  leadId: string;
   messages: Message[];
   onGenerate: () => void;
   loading?: boolean;
@@ -30,17 +32,36 @@ export function OutreachTab({
     linkedin: messages.filter((m) => m.channel === "linkedin"),
   };
 
-  async function handleCopy(text: string) {
+  async function logCopy(channel: string, variant: number) {
+    try {
+      await fetch(`/api/leads/${leadId}/activity`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "outreach_copied",
+          message: `Copied ${channel} variant ${variant}`,
+        }),
+      });
+    } catch {
+      // non-blocking
+    }
+  }
+
+  async function handleCopy(text: string, channel: string, variant: number) {
     const ok = await copyToClipboard(text);
-    if (ok) toast.success("Copied to clipboard");
-    else toast.error("Copy failed");
+    if (ok) {
+      toast.success("Copied to clipboard");
+      void logCopy(channel, variant);
+    } else {
+      toast.error("Copy failed");
+    }
   }
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <p className="text-xs text-muted-foreground">
-          Copy-ready drafts only. WhatsApp/LinkedIn are never auto-sent. Gmail send requires manual approval (Phase 3).
+          Copy-ready drafts only. WhatsApp/LinkedIn are never auto-sent.
         </p>
         <Button size="sm" onClick={onGenerate} disabled={loading}>
           {loading ? "Generating..." : "Generate Outreach"}
@@ -64,7 +85,9 @@ export function OutreachTab({
                     variant="outline"
                     onClick={() =>
                       handleCopy(
-                        msg.subject ? `Subject: ${msg.subject}\n\n${msg.body}` : msg.body
+                        msg.subject ? `Subject: ${msg.subject}\n\n${msg.body}` : msg.body,
+                        channel,
+                        msg.variantNumber
                       )
                     }
                   >

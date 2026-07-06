@@ -84,19 +84,17 @@ export const PIPELINE_STAGES = [
   "DNC",
 ] as const;
 
-export const SEARCH_EXAMPLES = [
-  "Find 50 freshers in Kharghar looking for web developer internships",
-  "Find 100 BCA/MCA students in Mumbai looking for IT jobs",
-  "Find final-year engineering students in Navi Mumbai interested in AI or Data Science",
-  "Find people in Mumbai posting about job search, internship, fresher jobs, resume, coding, Python, AWS, cyber security",
-  "Find colleges, training groups, student communities, and LinkedIn profiles around Mumbai for full stack course leads",
+export const LEAD_SOURCES = [
+  { value: "tally_form", label: "Tally Form" },
+  { value: "csv_import", label: "CSV Import" },
+  { value: "manual", label: "Manual" },
+  { value: "whatsapp", label: "WhatsApp" },
+  { value: "instagram", label: "Instagram" },
 ] as const;
 
 export const NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: "LayoutDashboard" },
-  { href: "/search", label: "Search", icon: "Search" },
   { href: "/leads", label: "Leads", icon: "Users" },
-  { href: "/lists", label: "Lists", icon: "List" },
   { href: "/campaigns", label: "Campaigns", icon: "Megaphone" },
   { href: "/follow-ups", label: "Follow-ups", icon: "CalendarClock" },
   { href: "/settings", label: "Settings", icon: "Settings" },

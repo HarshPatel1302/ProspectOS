@@ -107,7 +107,7 @@ model LeadList {
   searchPlanJson Json?
   location       String?
   targetCourseId String?
-  source         String         @default("mock")
+  source         String         @default("manual")
   status         LeadListStatus @default(pending)
   totalLeads     Int            @default(0)
   createdAt      DateTime       @default(now())

@@ -113,7 +113,7 @@ export function createFallbackSearchPlan(
     locations: settings?.location ? [settings.location] : ["Mumbai", "Navi Mumbai", "Kharghar"],
     keywords: prompt.split(" ").filter((w) => w.length > 3).slice(0, 8),
     negative_keywords: ["hiring", "recruiter", "employer"],
-    sources: [settings?.source || "mock"],
+    sources: [settings?.source || "tally_form"],
     course_focus: settings?.courseTarget ? [settings.courseTarget] : ["Full Stack Development"],
     lead_count: settings?.leadCount || 20,
     required_fields: ["name", "location", "currentStatus"],

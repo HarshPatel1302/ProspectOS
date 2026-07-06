@@ -6,6 +6,8 @@ import {
 } from "@/lib/integrations/tally";
 import { importInboundLead } from "@/lib/pipeline/import-lead";
 import { apiError } from "@/lib/api/leads-query";
+import { formatHotLeadAlert, sendTelegramAlert } from "@/lib/integrations/telegram";
+import { prisma } from "@/lib/db/prisma";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +39,20 @@ export async function POST(request: NextRequest) {
         leadId: result.lead.id,
         message: "Lead already exists — not duplicated",
       });
+    }
+
+    if ((result.lead.aiScore ?? 0) >= 8) {
+      const course = result.lead.courseMatchId
+        ? await prisma.course.findUnique({ where: { id: result.lead.courseMatchId } })
+        : null;
+      void sendTelegramAlert(
+        formatHotLeadAlert({
+          name: result.lead.name,
+          phone: result.lead.phone,
+          aiScore: result.lead.aiScore,
+          courseName: course?.name,
+        })
+      );
     }
 
     return NextResponse.json({

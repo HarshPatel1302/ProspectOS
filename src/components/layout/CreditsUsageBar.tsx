@@ -18,8 +18,8 @@ export function CreditsUsageBar() {
   return (
     <div className="border-t border-white/10 p-3">
       <div className="mb-1 flex items-center justify-between text-[10px] text-muted-foreground">
-        <span>API Usage</span>
-        <span>{creditsUsed} leads processed</span>
+        <span>Leads imported</span>
+        <span>{creditsUsed} total</span>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-white/5">
         <div className="h-full rounded-full bg-blue-500 transition-all" style={{ width: `${pct}%` }} />

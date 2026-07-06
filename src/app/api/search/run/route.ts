@@ -4,11 +4,23 @@ import { getJobRunner } from "@/lib/jobs/runner";
 import "@/lib/jobs/handlers";
 import { searchRunRequestSchema } from "@/lib/validators/schemas";
 import { apiError } from "@/lib/api/leads-query";
+import { getLeadSourceProvider } from "@/lib/providers/registry";
+import { ProviderNotConfiguredError } from "@/lib/providers/types";
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const parsed = searchRunRequestSchema.parse(body);
+    const source = parsed.settings?.source;
+
+    try {
+      getLeadSourceProvider(source);
+    } catch (error) {
+      if (error instanceof ProviderNotConfiguredError) {
+        return apiError(error.message, 400);
+      }
+      throw error;
+    }
 
     const leadList = await prisma.leadList.create({
       data: {
@@ -16,7 +28,7 @@ export async function POST(request: NextRequest) {
         prompt: parsed.prompt,
         searchPlanJson: parsed.searchPlan,
         location: parsed.settings?.location,
-        source: parsed.settings?.source || "mock",
+        source: source || "apify",
         status: "running",
       },
     });
@@ -24,7 +36,7 @@ export async function POST(request: NextRequest) {
     const result = await getJobRunner().enqueue("runLeadSearchJob", {
       leadListId: leadList.id,
       searchPlan: parsed.searchPlan,
-      source: parsed.settings?.source || "mock",
+      source,
     });
 
     const updatedList = await prisma.leadList.findUnique({

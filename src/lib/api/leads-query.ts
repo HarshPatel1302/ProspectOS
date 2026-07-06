@@ -3,6 +3,22 @@ import { prisma } from "@/lib/db/prisma";
 import { PipelineStage, Prisma } from "@prisma/client";
 import type { LeadFilters, LeadSortField } from "@/types";
 
+export const MOCK_LEAD_SOURCES = ["mock"] as const;
+
+export const realLeadsFilter: Prisma.LeadWhereInput = {
+  source: { notIn: [...MOCK_LEAD_SOURCES] },
+};
+
+export const realLeadListsFilter: Prisma.LeadListWhereInput = {
+  source: { notIn: [...MOCK_LEAD_SOURCES] },
+};
+
+export function withRealLeadsOnly(
+  where: Prisma.LeadWhereInput = {}
+): Prisma.LeadWhereInput {
+  return { AND: [realLeadsFilter, where] };
+}
+
 export function buildLeadWhere(query: URLSearchParams): Prisma.LeadWhereInput {
   const filters: LeadFilters = {
     scoreTier: (query.get("scoreTier") as LeadFilters["scoreTier"]) || undefined,
@@ -42,7 +58,7 @@ export function buildLeadWhere(query: URLSearchParams): Prisma.LeadWhereInput {
     ];
   }
 
-  return where;
+  return withRealLeadsOnly(where);
 }
 
 export function buildLeadOrderBy(query: URLSearchParams): Prisma.LeadOrderByWithRelationInput {

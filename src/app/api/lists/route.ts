@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
+import { realLeadListsFilter } from "@/lib/api/leads-query";
 
 export async function GET() {
   const lists = await prisma.leadList.findMany({
+    where: realLeadListsFilter,
     orderBy: { createdAt: "desc" },
     include: {
       _count: { select: { leads: true } },

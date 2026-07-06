@@ -6,7 +6,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { ScoreBadge } from "@/components/leads/ScoreBadge";
+import { SourceBadge } from "@/components/leads/SourceBadge";
+import { LeadActionButtons } from "@/components/leads/LeadActionButtons";
 import { IntentSignalBadge } from "@/components/leads/IntentSignalBadge";
+import { getLeadTierLabel, getLeadTier, shouldCallLead } from "@/lib/lead-tier";
 import { OutreachTab } from "@/components/leads/OutreachTab";
 import { CallScriptTab } from "@/components/leads/CallScriptTab";
 import { FollowUpTimeline } from "@/components/leads/FollowUpTimeline";
@@ -156,11 +159,27 @@ export function LeadDetailPanel({
     : lead.buyingIntentSignalsJson || [];
 
   return (
-    <aside className="fixed inset-y-0 right-0 z-40 w-[480px] overflow-y-auto border-l border-white/10 bg-[#141b2d] shadow-2xl">
+    <aside className="fixed inset-y-0 right-0 z-40 w-full max-w-[480px] overflow-y-auto border-l border-white/10 bg-[#141b2d] shadow-2xl">
       <div className="sticky top-0 z-10 flex items-center justify-between border-b border-white/10 bg-[#141b2d] px-4 py-3">
-        <div>
+        <div className="space-y-1">
           <h2 className="text-sm font-semibold">{lead.name}</h2>
           <p className="text-xs text-muted-foreground">{lead.location}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <ScoreBadge score={lead.aiScore} showTier />
+            <SourceBadge source={lead.source} />
+          </div>
+          {shouldCallLead(lead.aiScore, !!lead.phone) && (
+            <p className="text-[10px] font-medium text-red-300">
+              Should I call? Yes — hot lead with phone
+            </p>
+          )}
+          {!shouldCallLead(lead.aiScore, !!lead.phone) && lead.aiScore != null && (
+            <p className="text-[10px] text-muted-foreground">
+              Tier: {getLeadTierLabel(getLeadTier(lead.aiScore))}
+              {!lead.phone ? " · No phone on file" : ""}
+            </p>
+          )}
+          <LeadActionButtons leadId={lead.id} name={lead.name} phone={lead.phone} />
         </div>
         <Button size="icon" variant="ghost" onClick={onClose}>
           <X className="h-4 w-4" />
@@ -237,6 +256,7 @@ export function LeadDetailPanel({
 
           <TabsContent value="outreach">
             <OutreachTab
+              leadId={lead.id}
               messages={lead.outreachMessages || []}
               onGenerate={generateOutreach}
               loading={loadingOutreach}

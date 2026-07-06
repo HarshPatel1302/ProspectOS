@@ -4,24 +4,12 @@ import {
   ClaudeAIProvider,
   createFallbackScore,
 } from "@/lib/providers/claude-ai-provider";
-import { MockLeadProvider, PassThroughEnrichmentProvider } from "@/lib/providers/mock-lead-provider";
-import type { LeadSourceProvider } from "@/lib/providers/types";
+import { PassThroughEnrichmentProvider } from "@/lib/providers/pass-through-enrichment";
+import { getLeadSourceProvider } from "@/lib/providers/registry";
 import type { EnrichedLead, LeadScoreResult, SearchPlan } from "@/types";
 import { dedupeAgainstExisting, dedupeLeads } from "./dedupe";
 import { isSuppressed } from "./suppression";
 import { PipelineStage, ProviderName } from "@prisma/client";
-
-function resolveLeadSourceProvider(source?: string): LeadSourceProvider {
-  switch (source) {
-    case "apify":
-    case "phantombuster":
-    case "apollo":
-      // Phase 2 providers fall back to mock in Phase 1 if not configured
-      return new MockLeadProvider();
-    default:
-      return new MockLeadProvider();
-  }
-}
 
 async function resolveCourseMatch(courseName: string) {
   const course = await prisma.course.findFirst({
@@ -38,14 +26,18 @@ export async function runLeadPipeline(options: {
   source?: string;
   skipScoring?: boolean;
 }) {
-  const { leadListId, searchPlan, source = "mock" } = options;
-  const leadSource = resolveLeadSourceProvider(source);
+  const { leadListId, searchPlan, source } = options;
+  const leadSource = getLeadSourceProvider(source);
   const enrichment = new PassThroughEnrichmentProvider();
   const claude = new ClaudeAIProvider();
+  const providerName =
+    leadSource.name === "apify"
+      ? ProviderName.apify
+      : ProviderName.phantombuster;
 
   await prisma.providerRun.create({
     data: {
-      provider: ProviderName.mock,
+      provider: providerName,
       inputJson: searchPlan as object,
       status: "running",
     },
@@ -162,7 +154,7 @@ export async function runLeadPipeline(options: {
 
   await prisma.providerRun.create({
     data: {
-      provider: ProviderName.mock,
+      provider: providerName,
       inputJson: searchPlan as object,
       outputJson: { leadCount: createdLeadIds.length },
       status: "completed",
