@@ -1,12 +1,10 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { Download, LayoutDashboard, Settings, Upload, Users, CalendarClock } from "lucide-react";
-import { toast } from "sonner";
+import { usePathname } from "next/navigation";
+import { Download, Upload, LayoutDashboard, Settings, Users, CalendarClock } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { COMPANY_INFO } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 const mobileNav = [
@@ -18,57 +16,45 @@ const mobileNav = [
 ];
 
 export function Topbar() {
-  const router = useRouter();
   const pathname = usePathname();
-  const [search, setSearch] = useState("");
-
-  function handleSearchSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!search.trim()) return;
-    router.push(`/leads?search=${encodeURIComponent(search.trim())}`);
-  }
-
-  function handleCsvImport(e: React.ChangeEvent<HTMLInputElement>) {
-    router.push("/import?method=csv");
-    e.target.value = "";
-  }
+  const pageTitles: Record<string, string> = {
+    "/dashboard": "Dashboard",
+    "/leads": "Leads",
+    "/import": "Import",
+    "/follow-ups": "Follow-ups",
+    "/settings": "Settings",
+    "/campaigns": "Campaigns",
+  };
+  const title =
+    Object.entries(pageTitles).find(([path]) => pathname === path || pathname.startsWith(`${path}/`))?.[1] ||
+    "ProspectOS";
 
   return (
-    <header className="sticky top-0 z-20 border-b border-white/10 bg-[#141b2d]">
-      <div className="flex h-14 items-center gap-3 px-4">
-        <form onSubmit={handleSearchSubmit} className="flex-1">
-          <Input
-            placeholder="Global search leads..."
-            className="max-w-md"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </form>
-        <label className="cursor-pointer">
-          <input
-            type="file"
-            accept=".csv"
-            className="hidden"
-            onChange={handleCsvImport}
-          />
-          <Button size="sm" variant="outline" type="button" asChild>
-            <span>
+    <header className="sticky top-0 z-20 border-b border-white/10 bg-[#141b2d]/95 backdrop-blur-sm">
+      <div className="flex h-14 items-center justify-between gap-3 px-4">
+        <div>
+          <h2 className="text-sm font-semibold tracking-tight">{title}</h2>
+          <p className="text-[10px] text-muted-foreground">{COMPANY_INFO.name}</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="outline" asChild>
+            <Link href="/import?method=csv">
               <Upload className="h-4 w-4" />
               <span className="hidden sm:inline">Import CSV</span>
-            </span>
+            </Link>
           </Button>
-        </label>
-        <Button
-          size="sm"
-          variant="outline"
-          type="button"
-          onClick={() => {
-            window.location.href = "/api/leads/export";
-          }}
-        >
-          <Download className="h-4 w-4" />
-          <span className="hidden sm:inline">Export CSV</span>
-        </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            type="button"
+            onClick={() => {
+              window.location.href = "/api/leads/export";
+            }}
+          >
+            <Download className="h-4 w-4" />
+            <span className="hidden sm:inline">Export CSV</span>
+          </Button>
+        </div>
       </div>
       <nav className="flex gap-1 overflow-x-auto border-t border-white/5 px-2 py-1 md:hidden">
         {mobileNav.map((item) => {

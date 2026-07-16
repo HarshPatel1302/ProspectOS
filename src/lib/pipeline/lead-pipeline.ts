@@ -313,7 +313,7 @@ export async function generateLeadOutreach(leadId: string) {
 }
 
 function createFallbackOutreach(lead: EnrichedLead, courseName: string) {
-  const base = `Hi ${lead.name}, I noticed you're exploring ${lead.whatTheyAreLookingFor || "IT career options"} in ${lead.location || "your area"}. We offer job-oriented ${courseName} training with practical projects and placement support at NDM SK Technology. Interested in a free counselling call? WhatsApp 9770122064.`;
+  const base = `Hi ${lead.name}, I noticed you're exploring ${lead.whatTheyAreLookingFor || "IT career options"} in ${lead.location || "your area"}. We offer job-oriented ${courseName} training with practical projects and placement support at NDMSK Technology. Interested in a free counselling call? WhatsApp 9770122064.`;
 
   return {
     emails: [

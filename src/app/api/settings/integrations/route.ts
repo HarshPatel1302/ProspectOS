@@ -19,7 +19,7 @@ export async function GET() {
     company: COMPANY_INFO,
     sections: {
       general: {
-        workspaceName: "ProspectOS — NDM SK Technology",
+        workspaceName: "ProspectOS — NDMSK Technology",
         manualLeadModeActive: isManualLeadMode(),
         manualLeadModeMessage:
           "Manual Lead Mode is active. Import leads using CSV or Google Sheets and use ProspectOS as your CRM.",

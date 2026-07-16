@@ -337,6 +337,7 @@ export function LeadDetailPanel({
               onSkip={skipTask}
               onReschedule={rescheduleTask}
               onAddCallNotes={addCallNotes}
+              showLeadInfo={false}
             />
           </TabsContent>
 

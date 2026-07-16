@@ -28,6 +28,7 @@ export function buildLeadWhere(query: URLSearchParams): Prisma.LeadWhereInput {
     hasPhone: query.get("hasPhone") === "true" ? true : undefined,
     location: query.get("location") || undefined,
     city: query.get("city") || undefined,
+    state: query.get("state") || undefined,
     courseInterest: query.get("courseInterest") || undefined,
     pipelineStage: (query.get("pipelineStage") as PipelineStage) || undefined,
     source: query.get("source") || undefined,
@@ -48,6 +49,7 @@ export function buildLeadWhere(query: URLSearchParams): Prisma.LeadWhereInput {
   if (filters.leadListId) where.leadListId = filters.leadListId;
   if (filters.location) where.location = { contains: filters.location, mode: "insensitive" };
   if (filters.city) where.city = { contains: filters.city, mode: "insensitive" };
+  if (filters.state) where.state = { contains: filters.state, mode: "insensitive" };
   if (filters.courseInterest) {
     andClauses.push({
       OR: [

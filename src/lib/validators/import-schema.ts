@@ -11,6 +11,9 @@ export const IMPORT_ROW_SCHEMA = z.object({
   email: z.string().optional().nullable(),
   linkedinUrl: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
+  company: z.string().optional().nullable(),
+  title: z.string().optional().nullable(),
+  industry: z.string().optional().nullable(),
 });
 
 export type ImportRow = z.infer<typeof IMPORT_ROW_SCHEMA>;
@@ -37,6 +40,9 @@ export function validateImportRow(row: Record<string, string>, rowIndex: number)
     email: sanitizeContact(row.email),
     linkedinUrl: row.linkedinUrl?.trim() || null,
     notes: row.notes?.trim() || null,
+    company: row.company?.trim() || null,
+    title: row.title?.trim() || null,
+    industry: row.industry?.trim() || null,
   };
 
   if (row.phone && isPlaceholderContact(row.phone)) {
@@ -75,6 +81,9 @@ export function validateImportRow(row: Record<string, string>, rowIndex: number)
 export function importRowToRawLead(row: ImportRow) {
   return {
     name: row.name,
+    title: row.title,
+    company: row.company,
+    industry: row.industry,
     phone: row.phone,
     email: row.email,
     linkedinUrl: row.linkedinUrl,
@@ -83,7 +92,9 @@ export function importRowToRawLead(row: ImportRow) {
     whatTheyAreLookingFor: row.whatTheyAreLookingFor,
     source: row.source,
     sourceUrl: null,
-    sourceEvidenceText: `CSV/manual import: ${row.whatTheyAreLookingFor}`,
+    sourceEvidenceText: row.notes
+      ? `CSV/manual import: ${row.whatTheyAreLookingFor} (${row.notes})`
+      : `CSV/manual import: ${row.whatTheyAreLookingFor}`,
     buyingIntentSignals: row.whatTheyAreLookingFor
       ? [{ label: "Course interest", evidence: row.whatTheyAreLookingFor, confidence: 0.7 }]
       : [],

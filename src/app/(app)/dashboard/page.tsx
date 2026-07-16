@@ -84,7 +84,7 @@ export default function DashboardPage() {
     <div className="space-y-4">
       <div>
         <h1 className="text-lg font-semibold">Dashboard</h1>
-        <p className="text-xs text-muted-foreground">Today&apos;s work — NDM SK Technology</p>
+        <p className="text-xs text-muted-foreground">Today&apos;s work — NDMSK Technology</p>
       </div>
 
       <StatsCards stats={data.stats} />

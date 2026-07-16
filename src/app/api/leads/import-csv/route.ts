@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import Papa from "papaparse";
 import { CSV_IMPORT_COLUMNS } from "@/lib/csv";
+import { normalizeImportRows } from "@/lib/csv/column-mapper";
 import { importInboundLead } from "@/lib/pipeline/import-lead";
+import { importRowToRawLead, validateImportRow } from "@/lib/validators/import-schema";
 import { apiError } from "@/lib/api/leads-query";
-import type { RawLead } from "@/types";
 
 export async function POST(request: NextRequest) {
   try {
@@ -24,42 +25,31 @@ export async function POST(request: NextRequest) {
       return apiError("Invalid CSV file", 400, parsed.errors);
     }
 
-    const results: { created: number; duplicates: number; errors: string[] } = {
+    const { format, rows } = normalizeImportRows(parsed.data);
+
+    const results: { created: number; duplicates: number; errors: string[]; format: string } = {
       created: 0,
       duplicates: 0,
       errors: [],
+      format,
     };
     const leads = [];
 
-    for (const row of parsed.data) {
-      if (!row.name?.trim()) continue;
-
-      const raw: RawLead = {
-        name: row.name.trim(),
-        phone: row.phone?.trim() || null,
-        email: row.email?.trim() || null,
-        linkedinUrl: row.linkedinUrl?.trim() || null,
-        location: row.location?.trim() || null,
-        currentStatus: row.currentStatus?.trim() || null,
-        whatTheyAreLookingFor: row.whatTheyAreLookingFor?.trim() || null,
-        source: row.source?.trim() || "csv_import",
-        sourceUrl: null,
-        sourceEvidenceText: `CSV import: ${row.whatTheyAreLookingFor || row.notes || "spreadsheet row"}`,
-        buyingIntentSignals: row.whatTheyAreLookingFor
-          ? [{ label: "Course interest", evidence: row.whatTheyAreLookingFor, confidence: 0.7 }]
-          : [],
-      };
-
-      if (!raw.phone && !raw.email) {
-        results.errors.push(`${raw.name}: missing phone and email`);
+    for (let i = 0; i < rows.length; i++) {
+      const validation = validateImportRow(rows[i], i + 1);
+      if (validation.status === "error") {
+        results.errors.push(`Row ${i + 1}: ${validation.errors.join(", ")}`);
         continue;
       }
 
       try {
         const result = await importInboundLead({
-          raw,
-          notes: row.notes || undefined,
-          leadListName: "CSV Import Leads",
+          raw: importRowToRawLead(validation.data),
+          notes: validation.data.notes || undefined,
+          leadListName:
+            format === "it_training_leads"
+              ? "IT Training Leads India"
+              : "CSV Import Leads",
         });
         if (result.duplicate) {
           results.duplicates += 1;
@@ -69,7 +59,7 @@ export async function POST(request: NextRequest) {
         }
       } catch (err) {
         results.errors.push(
-          `${raw.name}: ${err instanceof Error ? err.message : "import failed"}`
+          `Row ${i + 1}: ${err instanceof Error ? err.message : "import failed"}`
         );
       }
     }

@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { FOLLOW_UP_SEQUENCE } from "@/lib/followups/sequence";
+import { TALLY_FIELD_SETUP } from "@/lib/constants/form-options";
 import { toast } from "sonner";
 import { copyToClipboard } from "@/lib/utils";
 import { CheckCircle2, ChevronDown, Circle, ExternalLink } from "lucide-react";
@@ -108,6 +109,24 @@ export default function SettingsPage() {
                 <p className="text-muted-foreground">When students submit your form, leads auto-import to CRM.</p>
                 <CopyField label="Webhook URL" value={s.leadImport.tally.webhookUrl} />
                 <CopyField label="Form link" value={s.leadImport.tally.formUrl} />
+                <div className="mt-3 rounded border border-white/10 p-2">
+                  <p className="mb-2 font-medium text-foreground">Tally dropdown fields (use these exact options)</p>
+                  <ul className="space-y-1 text-[10px] text-muted-foreground">
+                    {TALLY_FIELD_SETUP.map((f) => {
+                      const opts = "options" in f && Array.isArray(f.options) ? f.options : null;
+                      return (
+                      <li key={f.field}>
+                        <span className="text-foreground">{f.field}</span> — {f.type}
+                        {opts && (
+                          <span className="block pl-2 opacity-80">
+                            {opts.slice(0, 5).join(", ")}
+                            {opts.length > 5 ? ` +${opts.length - 5} more` : ""}
+                          </span>
+                        )}
+                      </li>
+                    );})}
+                  </ul>
+                </div>
               </CardContent>
             </Card>
           )}

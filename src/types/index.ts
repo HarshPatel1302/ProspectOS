@@ -104,6 +104,7 @@ export interface LeadFilters {
   hasPhone?: boolean;
   location?: string;
   city?: string;
+  state?: string;
   courseInterest?: string;
   pipelineStage?: PipelineStage;
   source?: string;

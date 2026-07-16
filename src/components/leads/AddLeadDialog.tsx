@@ -1,11 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  COURSE_OPTIONS,
+  INDIAN_STATES,
+  QUALIFICATIONS,
+  STUDENT_TYPES,
+  getCitiesForState,
+} from "@/lib/constants/form-options";
+
+const selectClass =
+  "h-9 w-full rounded-md border border-white/10 bg-[#0f1525] px-3 text-xs text-foreground";
 
 export function AddLeadDialog({ onCreated }: { onCreated?: () => void }) {
   const [open, setOpen] = useState(false);
@@ -22,6 +32,8 @@ export function AddLeadDialog({ onCreated }: { onCreated?: () => void }) {
     source: "whatsapp",
     notes: "",
   });
+
+  const cityOptions = useMemo(() => getCitiesForState(form.state), [form.state]);
 
   async function submit() {
     if (!form.name.trim()) return toast.error("Name is required");
@@ -70,7 +82,7 @@ export function AddLeadDialog({ onCreated }: { onCreated?: () => void }) {
   }
 
   return (
-    <Card className="mb-4">
+    <Card className="mb-4 border-white/10 bg-[#0f1525]">
       <CardHeader>
         <CardTitle className="text-sm">Add Real Lead (WhatsApp / Instagram / Call)</CardTitle>
       </CardHeader>
@@ -78,15 +90,67 @@ export function AddLeadDialog({ onCreated }: { onCreated?: () => void }) {
         <Input placeholder="Full name *" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         <Input placeholder="WhatsApp / phone *" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
         <Input placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-        <Input placeholder="City" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
-        <Input placeholder="State" value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} />
-        <Input placeholder="Qualification" value={form.qualification} onChange={(e) => setForm({ ...form, qualification: e.target.value })} />
-        <Input placeholder="Student type (fresher, job seeker...)" value={form.studentType} onChange={(e) => setForm({ ...form, studentType: e.target.value })} />
-        <Input placeholder="Course interest" value={form.courseInterest} onChange={(e) => setForm({ ...form, courseInterest: e.target.value })} />
+
+        <select
+          value={form.state}
+          onChange={(e) => setForm({ ...form, state: e.target.value, city: "" })}
+          className={selectClass}
+        >
+          <option value="">Select state</option>
+          {INDIAN_STATES.map((s) => (
+            <option key={s} value={s}>{s}</option>
+          ))}
+        </select>
+
+        <select
+          value={form.city}
+          onChange={(e) => setForm({ ...form, city: e.target.value })}
+          className={selectClass}
+          disabled={!form.state}
+        >
+          <option value="">Select city</option>
+          {cityOptions.map((c) => (
+            <option key={c} value={c}>{c}</option>
+          ))}
+        </select>
+
+        <select
+          value={form.qualification}
+          onChange={(e) => setForm({ ...form, qualification: e.target.value })}
+          className={selectClass}
+        >
+          <option value="">Select qualification</option>
+          {QUALIFICATIONS.map((q) => (
+            <option key={q} value={q}>{q}</option>
+          ))}
+        </select>
+
+        <select
+          value={form.studentType}
+          onChange={(e) => setForm({ ...form, studentType: e.target.value })}
+          className={selectClass}
+        >
+          <option value="">Select student type</option>
+          {STUDENT_TYPES.map((t) => (
+            <option key={t} value={t}>{t}</option>
+          ))}
+        </select>
+
+        <select
+          value={form.courseInterest}
+          onChange={(e) => setForm({ ...form, courseInterest: e.target.value })}
+          className={selectClass}
+        >
+          <option value="">Select course interest</option>
+          {COURSE_OPTIONS.map((c) => (
+            <option key={c} value={c}>{c}</option>
+          ))}
+        </select>
+
         <select
           value={form.source}
           onChange={(e) => setForm({ ...form, source: e.target.value })}
-          className="h-9 rounded-md border border-white/10 bg-[#0f1525] px-3 text-xs"
+          className={selectClass}
         >
           <option value="whatsapp">WhatsApp Status</option>
           <option value="instagram">Instagram</option>
@@ -94,6 +158,7 @@ export function AddLeadDialog({ onCreated }: { onCreated?: () => void }) {
           <option value="inbound_call">Inbound Call</option>
           <option value="manual">Manual Entry</option>
         </select>
+
         <Textarea
           placeholder="Notes / last message"
           value={form.notes}

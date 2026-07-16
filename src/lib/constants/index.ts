@@ -14,7 +14,7 @@ export const TARGET_LOCATIONS = [
 ] as const;
 
 export const COMPANY_INFO = {
-  name: "NDM SK Technology Pvt. Ltd.",
+  name: "NDMSK Technology Pvt. Ltd.",
   phone: "97701 22064",
   gstNote: "GST excluded 18%",
   placementNote: "100% placement guarantee as per company terms",

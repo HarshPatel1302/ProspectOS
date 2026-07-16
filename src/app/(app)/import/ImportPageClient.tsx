@@ -25,6 +25,7 @@ export default function ImportPageClient() {
   const [pasteText, setPasteText] = useState("");
   const [preview, setPreview] = useState<PreviewRow[]>([]);
   const [summary, setSummary] = useState<any>(null);
+  const [detectedFormat, setDetectedFormat] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [manualMode, setManualMode] = useState(true);
 
@@ -47,6 +48,7 @@ export default function ImportPageClient() {
       if (!res.ok) throw new Error(data.error);
       setPreview(data.preview);
       setSummary(data.summary);
+      setDetectedFormat(data.format || null);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Preview failed");
     } finally {
@@ -145,6 +147,7 @@ export default function ImportPageClient() {
           <p className="text-muted-foreground">
             Required columns: name, location, currentStatus, whatTheyAreLookingFor, source.
             Optional: phone, email, linkedinUrl. Blank phone/email stays blank.
+            IT training export files with columns like prospect_full_name are auto-mapped.
           </p>
           {method === "csv" ? (
             <label className="flex cursor-pointer items-center gap-2 rounded border border-dashed border-white/20 p-6">
@@ -169,11 +172,16 @@ export default function ImportPageClient() {
       </Card>
 
       {summary && (
-        <div className="flex gap-3 text-xs">
+        <div className="flex flex-wrap items-center gap-3 text-xs">
           <span>{summary.total} rows</span>
           <span className="text-emerald-400">{summary.valid} valid</span>
           <span className="text-amber-400">{summary.warnings} warnings</span>
           <span className="text-red-400">{summary.errors} errors</span>
+          {detectedFormat === "it_training_leads" && (
+            <span className="rounded bg-blue-500/10 px-2 py-0.5 text-blue-200">
+              Detected IT training leads format
+            </span>
+          )}
         </div>
       )}
 

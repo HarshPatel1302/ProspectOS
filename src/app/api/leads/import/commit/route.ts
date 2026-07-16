@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { normalizeImportRows } from "@/lib/csv/column-mapper";
 import { importInboundLead } from "@/lib/pipeline/import-lead";
 import { importRowToRawLead, validateImportRow } from "@/lib/validators/import-schema";
 import { apiError } from "@/lib/api/leads-query";
@@ -6,13 +7,14 @@ import { apiError } from "@/lib/api/leads-query";
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const rows: Record<string, string>[] = body.rows || [];
+    const inputRows: Record<string, string>[] = body.rows || [];
 
-    if (!Array.isArray(rows) || rows.length === 0) {
+    if (!Array.isArray(inputRows) || inputRows.length === 0) {
       return apiError("No rows to import");
     }
 
-    const results = { created: 0, duplicates: 0, errors: [] as string[] };
+    const { format, rows } = normalizeImportRows(inputRows);
+    const results = { created: 0, duplicates: 0, errors: [] as string[], format };
     const leads = [];
 
     for (let i = 0; i < rows.length; i++) {
@@ -26,7 +28,10 @@ export async function POST(request: NextRequest) {
         const result = await importInboundLead({
           raw: importRowToRawLead(validation.data),
           notes: validation.data.notes || undefined,
-          leadListName: "CSV Import Leads",
+          leadListName:
+            format === "it_training_leads"
+              ? "IT Training Leads India"
+              : "CSV Import Leads",
         });
         if (result.duplicate) {
           results.duplicates += 1;

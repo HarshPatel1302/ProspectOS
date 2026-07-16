@@ -8,7 +8,7 @@ import { apiError } from "@/lib/api/leads-query";
 
 function fallbackCallScript(lead: { name: string; whatTheyAreLookingFor?: string | null }, courseName: string) {
   return {
-    opening: `Hi ${lead.name}, this is from NDM SK Technology. Am I speaking with ${lead.name}?`,
+    opening: `Hi ${lead.name}, this is from NDMSK Technology. Am I speaking with ${lead.name}?`,
     qualificationQuestions: [
       "What is your current qualification or job status?",
       "Are you looking for a job or internship in the next 3-6 months?",

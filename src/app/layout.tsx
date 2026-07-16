@@ -7,8 +7,8 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "ProspectOS | NDM SK Lead Platform",
-  description: "Lead generation, research, CRM, and outreach automation for NDM SK Technology",
+  title: "ProspectOS | NDMSK Lead Platform",
+  description: "Lead generation, research, CRM, and outreach automation for NDMSK Technology",
 };
 
 export default function RootLayout({

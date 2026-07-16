@@ -6,7 +6,7 @@ export const QUICK_REPLY_TEMPLATES = [
   {
     id: "status_cta",
     label: "WhatsApp status / bio CTA",
-    text: `Interested in IT career counselling? Fill this 60-second form and we will contact you on WhatsApp within 24 hours: ${TALLY_FORM_URL}\n\nNDM SK Technology Pvt. Ltd. | ${COMPANY_INFO.contactWhatsApp}`,
+    text: `Interested in IT career counselling? Fill this 60-second form and we will contact you on WhatsApp within 24 hours: ${TALLY_FORM_URL}\n\nNDMSK Technology Pvt. Ltd. | ${COMPANY_INFO.contactWhatsApp}`,
   },
   {
     id: "fee_gst",
@@ -36,4 +36,4 @@ export const QUICK_REPLY_TEMPLATES = [
 ] as const;
 
 export const INSTAGRAM_BIO_CTA =
-  `Free IT career counselling | NDM SK Technology | Fill form: ${TALLY_FORM_URL}`;
+  `Free IT career counselling | NDMSK Technology | Fill form: ${TALLY_FORM_URL}`;

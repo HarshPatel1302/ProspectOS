@@ -55,4 +55,8 @@
   .selected-row {
     @apply border-l-4 border-blue-500 bg-blue-500/10;
   }
+
+  .crm-select {
+    @apply h-9 rounded-md border border-white/10 bg-[#0f1525] px-2 text-xs text-foreground;
+  }
 }

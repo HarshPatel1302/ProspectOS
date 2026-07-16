@@ -20,5 +20,5 @@ export function telUrl(phone: string): string {
 }
 
 export function defaultWhatsAppGreeting(name: string): string {
-  return `Hi ${name}, this is from NDM SK Technology. Thanks for your interest in our IT courses. Can I help you with free career counselling? WhatsApp ${COMPANY_INFO.contactWhatsApp}`;
+  return `Hi ${name}, this is from NDMSK Technology. Thanks for your interest in our IT courses. Can I help you with free career counselling? WhatsApp ${COMPANY_INFO.contactWhatsApp}`;
 }

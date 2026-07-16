@@ -1,23 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
 import Papa from "papaparse";
+import { normalizeImportRows } from "@/lib/csv/column-mapper";
 import { validateImportRow } from "@/lib/validators/import-schema";
 import { apiError } from "@/lib/api/leads-query";
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const rows: Record<string, string>[] = body.rows || [];
+    const inputRows: Record<string, string>[] = body.rows || [];
 
-    if (!Array.isArray(rows) || rows.length === 0) {
+    if (!Array.isArray(inputRows) || inputRows.length === 0) {
       return apiError("No rows to preview");
     }
 
+    const { format, rows } = normalizeImportRows(inputRows);
     const results = rows.map((row, i) => validateImportRow(row, i + 1));
     const valid = results.filter((r) => r.status !== "error").length;
     const errors = results.filter((r) => r.status === "error").length;
     const warnings = results.filter((r) => r.status === "warning").length;
 
     return NextResponse.json({
+      format,
       preview: results,
       summary: { total: results.length, valid, errors, warnings },
     });
@@ -39,8 +42,10 @@ export async function PUT(request: NextRequest) {
       skipEmptyLines: true,
     });
 
-    const results = parsed.data.map((row, i) => validateImportRow(row, i + 1));
+    const { format, rows } = normalizeImportRows(parsed.data);
+    const results = rows.map((row, i) => validateImportRow(row, i + 1));
     return NextResponse.json({
+      format,
       preview: results,
       summary: {
         total: results.length,
